@@ -65,19 +65,16 @@ OUT_IPA = ""  # output IPA (empty = <the profile's ipa> in the NUP folder); with
 APP_NAME = (
     ""  # app name on the home screen (empty = the game name in the NUP control data)
 )
-BUNDLE_ID = ""  # the app's bundle ID (empty = saved per-game Xcode ID, else org.nxnative.<base game title ID in lowercase>)
+BUNDLE_ID = ""  # the app's bundle ID (empty = org.nxnative.<base game title ID in lowercase>)
 ICON = ""  # the app icon, a JPEG or PNG of any size (empty = the game's icon from its control data; a NUP may have none)
 FALLBACK_ICON = ""  # the app icon only when ICON is empty and the game has none of its own (a NUP without one); empty = such an app's icon is blank
 ROMFS = "bundle"  # 'bundle' = the game files go into the IPA (or the Xcode app), as always; 'separate' = they stay out (DM_COPY_ROMFS=NO): the IPA is small, and its rebuilds do not pack or send the RomFS again.
 #   Copy it to the phone once per game version with the scripts/push_romfs.sh command printed at the end (the app checks that the image is the one it was built for)
 SHADER_FILES = False  # True = an NVN game's shader library goes into the IPA as its separate files, for install tools that cannot copy a large file (AltServer: 2 GiB; the game files
 #   then need ROMFS 'separate' too). False = the library is one file, which installs faster and other install tools take whatever its size
-PREPARE_XCODE = False  # prepare a per-game Xcode project and add it to the workspace instead of packing an IPA; requires KEEP_EXTRACTED
-PLATFORM = "ios"  # 'ios' = the IPA (or the Xcode project); 'mac-app' = a double-clickable Mac app of the game; 'mac' = development: build only what running the game on this Mac needs (Mac shaders, the Mac host), no iOS shaders,
+PLATFORM = "mac-app"  # 'mac-app' = a double-clickable Mac app of the game; 'mac' = development: build only what running the game on this Mac needs (Mac shaders, the Mac host), no iOS shaders,
 #   Xcode project or IPA; keeps the extracted files and prints the command that runs the game (needs Apple silicon)
 MAC_SIGN = ""  # PLATFORM 'mac-app': the codesign identity for the app, e.g. 'Developer ID Application: <name> (<team>)' (empty = ad-hoc); never with the hardened runtime
-TEAM_ID = ""  # optional Apple team ID; empty = DM_TEAM_ID environment, saved Xcode selection, or select in Xcode
-XCODE_WORKSPACE = ""  # shared .xcworkspace (empty = NxNative.xcworkspace beside the game's NUP folder)
 LANGUAGE = ""  # game language, a code or a name: 'ja', 'fr', 'de', 'es', 'zh-Hans', 'zh-Hant', 'ko', 'Japanese', ... (empty = English); it must be one the game supports (the console line lists them);
 #   DM_LANG=<code> in the app's Documents/env.txt changes it without a rebuild
 KEEP_EXTRACTED = True  # keep the extracted game files after the IPA is built (saves extraction next time; as big as the game files); False deletes them
@@ -2262,13 +2259,12 @@ def reused(
 
 def tool_files(
     repo,
-):  # what the shader stages run: dm/gfx/tools' scripts and the lock of the translator's fingerprints, the profile reader, the iOS compile convention, the RomFS reader, the code module loader
+):  # what the shader stages run: dm/gfx/tools' scripts and the lock of the translator's fingerprints, the profile reader, the RomFS reader, the code module loader
     return sorted((repo / "dm/gfx/tools").glob("*.py")) + [
         repo / p
         for p in (
             "dm/gfx/tools/dmsh_chain.lock",
             "dm/games/game.py",
-            "dm/ios/tools/ios_metal.py",
             "dm/tools/romfs.py",
             "dm/tools/nso.py",
         )
@@ -2304,9 +2300,9 @@ def translator_key(
 
 def chain_files(
     repo,
-):  # what the iOS shaders run: not the split's readers (shader_split.py, unityfs.py, uepak.py)
+):  # what the shader chain runs: not the split's readers (shader_split.py, unityfs.py, uepak.py)
     return python_tool_files(
-        repo, "dm/gfx/tools/dmsh_build.py", ("dm/gfx/tools", "dm/ios/tools", "dm/games")
+        repo, "dm/gfx/tools/dmsh_build.py", ("dm/gfx/tools", "dm/games")
     ) + [repo / "dm/gfx/tools/dmsh_chain.lock"]
 
 
@@ -5052,7 +5048,7 @@ def stale_shaders(py, repo, env, lib_dirs, chain, g):
 
 
 def pack_libraries(sh, chain, pull=None):
-    """Each finished library folder as one file, which the host and the tools read in place (shader_lib.py). pull False: nothing reads the iPhone's pulling libraries (ios_wants_pulling), which stay out of its
+    """Each finished library folder as one file, which the host and the tools read in place (shader_lib.py). pull False: nothing reads the iPhone's pulling libraries which stay out of its
     image, so the IPA packs that file as it is and reuses it. A build that wants them again compiles them"""
     shader_lib.pack(sh / "cache" / f"b-{chain}", say)
     shader_lib.pack(sh / "ios" / f"b-{chain}", say, leave_out=pull is False)
@@ -5066,14 +5062,6 @@ def ios_gpus(gpu_option, g):
         if g.get("pso_mtl4", "off") == "on"
         else "none"
     )
-
-
-def ios_wants_pulling(g, gpus, prepare_xcode, env):
-    """Keep the libraries the device's prebuild and hybrid pipelines need, even when pso_mtl4 defaults off: the launcher can enable them at run time.
-    IOS_PULL=0 opts out, except for an offline archive or Xcode project, which always takes them (as build_ipa.sh does)."""
-    if prepare_xcode or (gpus != "none" and g.table("shader_pairs.tsv").is_file()):
-        return True
-    return (env.get("IOS_PULL") or "1") == "1"
 
 
 def build_shaders(
@@ -5090,7 +5078,7 @@ def build_shaders(
     seen (--seen-shaders, a Mac-only build): only those keys, into sh/partial/b-<chain>, emptied first, with its key inside; the full build's libraries, its key and the cache are left as they are, and the
     per-shader cache (DMSH_CAS) is the full build's, so a later full build reuses this work. It gets no stamp and no c1_full.tsv or cb_extent.tsv, on purpose: beside a stamp the host would take the tables'
     silence on a shader the partial build never saw as proof it is safe (no chain_tables, no shader_regressions, no pruning; the host logs the missing stamp in red at each start)
-    pull: an iPhone build's ios_wants_pulling. False neither compiles the pulling libraries nor keeps them in its image; True does not reuse an image without them"""
+    pull: whether to include pulling libraries. False neither compiles the pulling libraries nor keeps them in its image; True does not reuse an image without them"""
     ios, log = sh / "ios", logs / "dmsh_build.log"
     PROG.stage("Mac shaders" if mac else "iOS shaders")
     chain = chain_of(repo)
@@ -5474,129 +5462,9 @@ def build_gl_shaders(
     return layer_shaders(py, repo, "gl", "GL", roots, sh, key, logs, env, mac)
 
 
-class IpaWatch:
-    """Progress of build_ipa.sh, from its step lines ("[time] generate Gen/ …", "xcodebuild …", "pack IPA …", then pack_ipa.py's "pack: N entries, X bytes") and the files it writes:
-    the CompileC lines in xcodebuild's build.log (one per source file: Gen/src, Gen/main/main.c, Gen/embed.S and the app's Sources), then the bytes of the archive pack_ipa.py is
-    writing (<IPA>.partial, renamed at the end). Its two halves are the stages "app build" and "IPA pack" """
-
-    XCODE = {
-        "CompileC": "compiling",
-        "Ld": "linking",
-        "CpResource": "copying resources",
-        "CompileAssetCatalogVariant": "asset catalog",
-        "ProcessInfoPlistFile": "Info.plist",
-    }
-
-    def __init__(self, repo, w, out_ipa):
-        self.ios, self.o, self.part = (
-            repo / "dm/ios",
-            w / "build/ios/pkg",
-            out_ipa.with_name(out_ipa.name + ".partial"),
-        )
-        self.last = (
-            out_ipa.stat().st_size if out_ipa.is_file() else None
-        )  # the last IPA's size: the expected size of the new archive
-        self.kept = 0
-        (
-            self.state,
-            self.t,
-            self.off,
-            self.compiled,
-            self.what,
-            self.total,
-            self.most,
-            self.lock,
-        ) = None, 0, 0, 0, "", None, 0, threading.Lock()
-
-    def line(self, line):  # a line of build_ipa.sh's output
-        s = re.sub(r"^\[[\d:]+\] ", "", line)
-        with self.lock:  # a poll sees a step change whole
-            if s.startswith("generate Gen/"):
-                self.state = "gen"
-                PROG.set(step="generating sources")
-            elif s.startswith("[RED] pipeline archive:"):
-                say(s)  # the build goes on without one, and only this says so
-            elif s.startswith("pipeline archive for"):
-                PROG.set(step="pipeline archive (metal-tt)")
-            elif s.startswith("xcodebuild"):
-                units = (
-                    len(os.listdir(self.ios / "Gen/src"))
-                    + 2
-                    + sum(
-                        1
-                        for p in (self.ios / "Sources").iterdir()
-                        if p.suffix in (".c", ".m")
-                    )
-                )  # + Gen/main/main.c and Gen/embed.S
-                self.state, self.t = "xcode", time.time()
-                PROG.set(
-                    step="xcodebuild", done=0, total=units, unit="files", est=True
-                )  # an incremental build compiles fewer
-            elif s.startswith("pack IPA"):
-                try:
-                    self._poll()  # the rest of build.log (xcodebuild writes it in big blocks)
-                except OSError:
-                    pass
-                PROG.end(
-                    f"{self.compiled:,} file{'' if self.compiled == 1 else 's'} compiled"
-                )
-                self.state, self.total, self.most = "list", None, 0
-                PROG.stage("IPA pack", poll=self.poll, step="listing the files")
-            elif (
-                self.state == "list"
-                and (m := re.match(r"pack: (\d+) entries, (\d+) bytes", s))
-            ):  # the files' bytes: the archive's size when nothing deflates, else the last IPA's size is closer
-                self.state, self.total = "keep", self.last or int(m.group(2))
-                PROG.set(step="packing", unit="B", note=f"{int(m.group(1)):,} entries")
-            elif self.state == "keep" and (
-                m := re.match(r"pack: keeping (\d+) bytes", s)
-            ):
-                self.kept = int(m.group(1))
-                self.state = "pack"
-                self.most = 0
-                if self.total is None:
-                    self.total = 0
-                self.total = max(0, self.total - self.kept)
-
-    def poll(self):  # from the poll thread
-        with self.lock:
-            return self._poll()
-
-    def _poll(self):
-        state = self.state
-        if state == "xcode":
-            log = self.o / "build.log"
-            if log.stat().st_mtime < self.t - 1:
-                return None  # still the last build's log
-            if log.stat().st_size < self.off:
-                self.off = self.compiled = 0
-            with open(log, "rb") as f:
-                f.seek(self.off)
-                chunk = f.read()
-            chunk = chunk[: chunk.rfind(b"\n") + 1]
-            self.off += len(chunk)
-            for ln in chunk.split(b"\n"):
-                w = ln.split(b" ", 1)[0].decode(errors="replace")
-                if w == "CompileC":
-                    self.compiled += 1
-                self.what = self.XCODE.get(w, self.what)
-            r = {"done": self.compiled, "note": self.what}
-        elif state == "pack":
-            try:
-                self.most = max(
-                    self.most, self.part.stat().st_size - self.kept
-                )  # never backwards: the archive is renamed at the end
-            except OSError:
-                pass
-            r = {"done": self.most, "total": self.total, "est": True}
-        else:
-            return None
-        return r
-
-
 def env_file_pairs(
     path,
-):  # an environment file's switches (one KEY=VALUE per line, # starts a comment), read as the iOS app reads them (dm/ios/Sources/main.m)
+):  # an environment file's switches (one KEY=VALUE per line, # starts a comment)
     out = {}
     try:
         text = Path(os.path.expanduser(path)).read_text(errors="replace")
@@ -6386,7 +6254,7 @@ def parse_args(argv):
 
     ap = argparse.ArgumentParser(
         prog="build_ipa_from_nup.py",
-        description="Build an unsigned IPA or prepare an Xcode project from a game's NUP container; a game with no profile is surveyed and gets a provisional profile.",
+        description="Build a Mac app or development host from a game's NUP container; a game with no profile is surveyed and gets a provisional profile.",
         epilog="example: python3 scripts/build_ipa_from_nup.py ~/Games/SuperMarioBrosWonder.nup",
     )
     ap.add_argument(
@@ -6414,7 +6282,7 @@ def parse_args(argv):
     )
     ap.add_argument(
         "--bundle-id",
-        help="the app's bundle ID (default: saved Xcode ID when preparing again, else org.nxnative.<base game title ID in lowercase>)",
+        help="the app's bundle ID (default: org.nxnative.<base game title ID in lowercase>)",
     )
     ap.add_argument(
         "--romfs",
@@ -6429,16 +6297,9 @@ def parse_args(argv):
         "a large file (AltServer: 2 GiB; the game files then need --romfs separate too) (default: the SHADER_FILES setting, off)",
     )
     ap.add_argument(
-        "--prepare-xcode",
-        action="store_true",
-        help="prepare a per-game Xcode project and add it to the shared workspace instead of packing an IPA (requires keeping extracted files)",
-    )
-    ap.add_argument(
         "--platform",
-        choices=("ios", "mac", "mac-app"),
-        help="ios = the IPA (or the Xcode project); mac = for development: build only what running the game on this Mac needs (the Mac shaders and the Mac host, "
-        "no iOS shaders, Xcode project or IPA), keep the extracted files and print the command that runs the game; mac-app = what mac builds, then a self-contained, double-clickable "
-        "Mac app of the game (default: <game name>.app in the NUP folder, -o names another) (default: the PLATFORM setting, ios)",
+        choices=("mac", "mac-app"),
+        help="mac = build the Mac shaders and host for development and print the run command; mac-app = build a self-contained Mac app (default: the PLATFORM setting, mac-app)",
     )
     ap.add_argument(
         "--icon",
@@ -6452,14 +6313,6 @@ def parse_args(argv):
     ap.add_argument(
         "--mac-sign",
         help='--platform mac-app: the codesign identity for the app, e.g. "Developer ID Application: <name> (<team>)" (default: the MAC_SIGN setting, else ad-hoc)',
-    )
-    ap.add_argument(
-        "--team-id",
-        help="Apple developer team ID (default: TEAM_ID setting, DM_TEAM_ID environment, or saved Xcode selection)",
-    )
-    ap.add_argument(
-        "--xcode-workspace",
-        help="workspace collecting prepared games (default: NxNative.xcworkspace beside the NUP folder; use with --prepare-xcode)",
     )
     ap.add_argument(
         "-l",
@@ -6746,11 +6599,10 @@ def main(args=None):
     if sys.version_info < (3, 12):
         raise BuildError("Direct RomFS image builds require Python 3.12 or newer")
     repo = find_repo(here)
-    prepare_xcode = args.prepare_xcode or PREPARE_XCODE
     platform = args.platform or PLATFORM
-    if platform not in ("ios", "mac", "mac-app"):
+    if platform not in ("mac", "mac-app"):
         raise BuildError(
-            f"PLATFORM / --platform must be ios, mac or mac-app: {platform}"
+            f"PLATFORM / --platform must be mac or mac-app: {platform}"
         )
     mac = (
         platform in ("mac", "mac-app")
@@ -6767,10 +6619,6 @@ def main(args=None):
         raise BuildError(
             "--prebake makes the Mac app's prewarm pipelines: it needs --platform mac-app"
         )
-    if mac and prepare_xcode:
-        raise BuildError(
-            f"--prepare-xcode makes an iPhone project: it cannot be combined with --platform {platform}"
-        )
     if mac and not apple_silicon():
         raise BuildError(
             f"--platform {platform} runs the game in the Mac host, which runs the game's own arm64 code natively: it needs a Mac with Apple silicon, and this Mac has an Intel processor"
@@ -6783,12 +6631,6 @@ def main(args=None):
             + (" and the app is made of clones of them" if mac_pack else "")
         )
         keep = True
-    if prepare_xcode and not keep:
-        raise BuildError(
-            "--prepare-xcode requires --keep-extracted: Xcode builds from the extracted files"
-        )
-    if args.xcode_workspace and not prepare_xcode:
-        raise BuildError("--xcode-workspace requires --prepare-xcode")
     romfs_mode = args.romfs or ROMFS
     if romfs_mode not in ("bundle", "separate"):
         raise BuildError(f"ROMFS / --romfs must be bundle or separate: {romfs_mode}")
@@ -6801,14 +6643,9 @@ def main(args=None):
             "--romfs separate requires --keep-extracted: the image must remain available for the one-time transfer to the phone"
         )
     shader_files = SHADER_FILES if args.shader_files is None else args.shader_files
-    if shader_files and (mac or prepare_xcode):
+    if shader_files and mac:
         raise BuildError(
-            "SHADER_FILES / --shader-files shapes the IPA for install tools that cannot copy a large file: it cannot be combined with "
-            + (
-                f"--platform {platform}"
-                if mac
-                else "--prepare-xcode, which Xcode installs"
-            )
+            f"SHADER_FILES / --shader-files shapes the IPA for install tools that cannot copy a large file: it cannot be combined with --platform {platform}"
         )
     source = Path(
         os.path.expanduser(
@@ -6978,40 +6815,11 @@ def main(args=None):
         )  # never over the IPA of the game's real profile
     if mac_pack and (args.out or OUT_IPA) and out_ipa.suffix != ".app":
         raise BuildError(f"the Mac app (-o / OUT_IPA) must end in .app: {out_ipa}")
-    project = work / "xcode/DmIOS.xcodeproj"
-    workspace = (
-        Path(os.path.expanduser(args.xcode_workspace or XCODE_WORKSPACE)).resolve()
-        if (args.xcode_workspace or XCODE_WORKSPACE)
-        else nup_dir.parent / "NxNative.xcworkspace"
-    )
-    if prepare_xcode and workspace.suffix != ".xcworkspace":
-        raise BuildError("--xcode-workspace must end in .xcworkspace")
-    saved_signing = {}
-    if prepare_xcode:
-        sys.path.insert(0, str(repo / "dm/ios/tools"))
-        import xcode_projects
-
-        try:
-            saved_signing = xcode_projects.signing_settings(project)
-            # Preserve the user's selections when migrating the earlier single generated project.
-            legacy_config = repo / "dm/ios/Gen/dm.xcconfig"
-            if (
-                not saved_signing
-                and legacy_config.exists()
-                and f"/gen/{g.id}/" in legacy_config.read_text()
-            ):
-                saved_signing = xcode_projects.signing_settings(
-                    repo / "dm/ios/DmIOS.xcodeproj"
-                )
-        except ValueError as e:
-            raise BuildError(str(e)) from e
     say(
         "Mac app: the Mac shaders and the Mac host, packed into a Mac app; no iOS shaders, Xcode project or IPA"
         if mac_pack
         else "Mac-only build for development: the Mac shaders and the Mac host, no iOS shaders, Xcode project or IPA"
         if mac
-        else f"Xcode project: {project}"
-        if prepare_xcode
         else f"output IPA: {out_ipa}"
     )
     say(
@@ -7041,8 +6849,8 @@ def main(args=None):
         provisional and HEAP_CHECK and not args.no_heap_check and not heap_checked(g)
     )  # the heap check, when the game needs one (once per provisional profile: it stamps the profile)
     PROG.plan(
-        len(versions) + bool(fam["dlc"]) + 4 - (prepare_xcode or (mac and not mac_pack))
-    )  # prepare Xcode (a Mac-only build: the Mac host) replaces app build + IPA pack with one stage (a Mac app: Mac host + Mac app)
+        len(versions) + bool(fam["dlc"]) + 4 - (mac and not mac_pack)
+    )  # A development build needs only the Mac host; a Mac app also needs packaging.
     nx = None
     dirs = {}
     for ver in versions:  # each merged version streams directly into its own image
@@ -7152,21 +6960,8 @@ def main(args=None):
     bundle_id = (
         args.bundle_id
         or BUNDLE_ID
-        or saved_signing.get("PRODUCT_BUNDLE_IDENTIFIER")
         or f"org.nxnative.{app:016x}"
     )
-    team_id = (
-        args.team_id
-        or TEAM_ID
-        or env.get("DM_TEAM_ID")
-        or saved_signing.get("DEVELOPMENT_TEAM")
-        or "0000000000"
-    )
-    if prepare_xcode:
-        try:
-            xcode_projects.check_bundle_id(workspace, project, bundle_id)
-        except ValueError as e:
-            raise BuildError(str(e)) from e
     # the app version is the packed game's display version: the update's control data when an update is packed (nx_extract saves it next to the RomFS), else the base game's
     app_version = nacp.version(game / "control.nacp") or nacp.version(
         base / "control.nacp"
@@ -7189,7 +6984,7 @@ def main(args=None):
             app_name,
             app_version or "1.0",
             bundle_id,
-            None if prepare_xcode else out_ipa,
+            out_ipa,
             icon,
         )
     # the game language: Horizon gives the game one of the languages its control data lists (the packed version's, which an update may extend), so the one packed must be among them
@@ -7381,11 +7176,7 @@ def main(args=None):
             pkey,
             mac,
             seen,
-            None
-            if mac
-            else ios_wants_pulling(
-                g, ios_gpus((args.gpu or PSO_GPUS).strip(), g), prepare_xcode, env
-            ),
+            None,
         )
     motion = MOTION if args.motion is None else args.motion
     jit = uses_jit(game / "ExeFS")
@@ -7515,157 +7306,6 @@ def main(args=None):
             g, reg, pkg_ver, derived, provisional, "Mac build", patched
         )
         return
-
-    if (
-        getattr(args, "in_programs", None) is not None
-    ):  # a program of the game: the app its first program's build packs takes these
-        rmtree(work / "tmp")
-        return {
-            "row": (PROGRAM_INDEX, g.id, patched, rfs.source(game), ios, gfx),
-            "ex": ex,
-            "keep": keep,
-        }
-    programs = other_programs(args, g)
-    if programs and romfs_mode == "separate":
-        raise BuildError(
-            "a game of several programs keeps its files in the app (ROMFS / --romfs bundle): Documents holds one RomFS image, one program's"
-        )
-    if not prepare_xcode and free_gb(out_ipa.parent) < 5:
-        raise BuildError(f"less than 5 GB free on the volume of {out_ipa.parent}")
-    say(
-        "preparing the Xcode project"
-        if prepare_xcode
-        else f"building the IPA → {out_ipa}"
-    )
-    ipa_env = dict(
-        env,
-        GAME=g.id,
-        W=str(work / "ipa"),
-        PATCHED=str(patched),
-        ROMFS=str(rfs.source(game)),
-        MSL_IOS=str(ios),
-        GFXAPI=gfx,
-        FONT_PY=py,
-        DM_DISPLAY_NAME=app_name,
-        DM_BUNDLE_ID=bundle_id,
-        AOC=str(aoc or ""),
-        DM_XCODE_DERIVED_DATA=str(work / "xcode-derived-data"),
-        DM_TEAM_ID=team_id,
-        DM_LANG=lang,
-        CONTROL=str(control),
-    )
-    if prepare_xcode:
-        ipa_env["DM_XCODE_PROJECT_DIR"] = str(project.parent)
-    separate = romfs_mode == "separate"
-    if separate:
-        ipa_env["DM_COPY_ROMFS"] = "NO"
-        say(
-            "game files: separate (DM_COPY_ROMFS=NO), left out of the app; the image stays at "
-            + str(rfs.source(game))
-        )
-    if shader_files:
-        ipa_env["DM_SHADER_FILES"] = "1"
-        say(
-            "shader library: its separate files (DM_SHADER_FILES=1), for install tools that cannot copy a large file"
-        )
-    if app_version:
-        ipa_env["DM_APP_VERSION"] = app_version
-    if icon:
-        ipa_env["DM_ICON"] = str(icon)
-        say(f"app icon: {icon}")  # app icon (found above)
-    else:
-        say(
-            "no game icon: the NUP carries none; the home-screen icon will be blank; --icon / ICON or --fallback-icon / FALLBACK_ICON gives it one"
-        )
-    if env_file:
-        ipa_env["DM_ENV_FILE"] = str(Path(os.path.expanduser(env_file)).resolve())
-    show_fps = SHOW_FPS if args.show_fps is None else args.show_fps
-    ipa_env["DM_SHOW_FPS"] = "1" if show_fps else "0"
-    gpus = (args.gpu or PSO_GPUS).strip()
-    if gpus and not re.fullmatch(r"none|(applegpu_)?g\w+(,(applegpu_)?g\w+)*", gpus):
-        raise BuildError(
-            f"--gpu / PSO_GPUS takes GPU architectures such as g18p,g17p, or none: {gpus}"
-        )
-    gpus = ios_gpus(gpus, g)
-    ipa_env["DM_PSO_GPUS"] = gpus
-    if gfx == "nvn":
-        say(
-            f"pipeline archive: {'none, the device builds the bases on its first start if it takes the Metal 4 path (--gpu g18p builds one)' if gpus == 'none' else gpus + ' (made on this Mac with metal-tt; --gpu none leaves it out)'}"
-        )
-    if show_fps:
-        say(
-            "frame-rate counter: on (DM_SHOW_FPS=0 in the app's Documents/env.txt turns it off)"
-        )
-    if (
-        programs
-    ):  # one app holding every program of the game (build_ipa.sh PROGRAMS_TSV)
-        tsv = work / "ipa_programs.tsv"
-        ipa_env["PROGRAMS_TSV"] = str(tsv)
-        rows = [(0, g.id, patched, rfs.source(game), ios, gfx)] + [
-            programs[n]["row"] for n in sorted(programs)
-        ]
-        tsv.write_text(
-            "# program\tprofile\trewritten modules\tRomFS\tiOS shaders\tgraphics API (build_ipa.sh PROGRAMS_TSV)\n"
-            + "".join("\t".join(map(str, r)) + "\n" for r in rows)
-        )
-        say(f"one app holding programs {', '.join(str(r[0]) for r in rows)}")
-    if prepare_xcode:
-        PROG.stage("prepare Xcode")
-        run(
-            ["bash", repo / "dm/ios/tools/build_ipa.sh", "--prepare-xcode"],
-            logs / "prepare_xcode.log",
-            env=ipa_env,
-        )
-        try:
-            xcode_projects.register_project(
-                workspace,
-                project,
-                app_name,
-                workspace.with_name(workspace.stem + "-derived-data"),
-            )
-        except ValueError as e:
-            raise BuildError(str(e)) from e
-        PROG.end()
-        rmtree(work / "tmp")
-        say(f"ready: {workspace}")
-        say(f"game project: {project}")
-        say(f"Xcode derived data: {work / 'xcode-derived-data'}")
-        if separate:
-            say_push_romfs(rfs.source(game), bundle_id)
-        say(
-            "choose the game scheme in Xcode, select your Team and iPhone or iPad, then Run (Release)"
-        )
-        report_profile_status(
-            g, reg, pkg_ver, derived, provisional, "Xcode project", patched
-        )
-        return
-    watch = IpaWatch(repo, work / "ipa", out_ipa)
-    PROG.stage(
-        "app build", poll=watch.poll, step="starting"
-    )  # build_ipa.sh's "pack IPA" line starts the stage "IPA pack"
-    xcode_data = (
-        work / "ipa/build/ios/pkg/dd"
-    )  # one file between builds (tree_tar.py); the app in it goes into the IPA, so it is packed after
-    tree_tar.unpack(xcode_data, say)
-    run(
-        ["bash", repo / "dm/ios/tools/build_ipa.sh", out_ipa],
-        logs / "build_ipa.log",
-        env=ipa_env,
-        on_line=watch.line,
-    )
-    if not out_ipa.is_file():
-        raise BuildError(f"no IPA at {out_ipa}")
-    tree_tar.pack(xcode_data, say)
-    PROG.end(f"{out_ipa.name}, {amount(out_ipa.stat().st_size, 'B')}")
-    rmtree(work / "tmp")
-    if not keep:
-        for d in [ex] + [r["ex"] for r in programs.values()]:
-            say(f"deleting the extracted game files: {d}")
-            rmtree(d)
-    say(f"done: {out_ipa} ({out_ipa.stat().st_size / 2**30:.1f} GB)")
-    if separate:
-        say_push_romfs(rfs.source(game), bundle_id)
-    report_profile_status(g, reg, pkg_ver, derived, provisional, patched=patched)
 
 
 NUP_FOLDER = None  # main's: the folder whose work folders cli tidies after a build that succeeded
