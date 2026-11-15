@@ -1,4 +1,4 @@
-"""NSP script Mac-only build (scripts/build_ipa_from_nsp.py --platform mac): the shader steps build only the Mac's libraries, each output keeps its own reuse key, a Mac-only build is
+"""NSP script Mac-only build (scripts/build_ipa_from_nup.py --platform mac): the shader steps build only the Mac's libraries, each output keeps its own reuse key, a Mac-only build is
 rebuilt after an iOS-only NVN build and an iOS build is not reused after a Mac-only one but builds its Mac libraries again (kept for the Mac run command), neither key without the Mac outputs' stamp (inputs.tsv, which the one
 chain version's c1_full.tsv / cb_extent.tsv name); the run command's environment file is read as the iOS app reads it.
 No game files, keys or Xcode needed (temporary files only in a temporary folder)."""
@@ -12,8 +12,8 @@ import unittest
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
-SCRIPT = REPO / 'scripts/build_ipa_from_nsp.py'
-spec = importlib.util.spec_from_file_location('build_ipa_from_nsp', SCRIPT)
+SCRIPT = REPO / 'scripts/build_ipa_from_nup.py'
+spec = importlib.util.spec_from_file_location('build_ipa_from_nup', SCRIPT)
 nsp = importlib.util.module_from_spec(spec); spec.loader.exec_module(nsp)
 CHAIN, INPUTS = '0123456789ab', 'aaaaaaaaaaaa'
 LIVE, OLD, NEW = 'a' * 64, 'b' * 64, 'c' * 64
@@ -60,22 +60,13 @@ class Layer(Base):
         self.assertTrue((self.sh / 'vk.key').is_file()); self.assertFalse((self.sh / 'ios/vk.key').exists())
         self.assertEqual(self.vk(True), self.sh); self.assertEqual(self.ran, [])   # reused
 
-    def test_mac_after_ios(self):   # an iOS build makes the Mac library too: a Mac-only build is reused
-        self.assertEqual(self.vk(False), self.sh / 'ios')
-        self.assertIn('--ios', self.ran[0][0])
-        (self.sh / 'vk.key').unlink()   # an iOS build from before Mac-only builds wrote only its own key
-        self.assertEqual(self.vk(True), self.sh); self.assertEqual(self.ran, [])
 
-    def test_ios_after_mac(self):   # a Mac-only build made no iPhone library: an iOS build runs
-        self.vk(True)
-        self.assertEqual(self.vk(False), self.sh / 'ios'); self.assertEqual(len(self.ran), 1)
-        self.assertTrue((self.sh / 'ios/vk/vk_shaders.metallib').is_file())
 
     def test_changed_inputs(self):
-        self.vk(False)
+        self.vk(True)
         self.vk(True, 'K2'); self.assertEqual(len(self.ran), 1)
-        self.assertTrue((self.sh / 'ios/vk/vk_shaders.metallib').is_file())   # the iPhone library stays, under its own (older) key
-        self.assertEqual(nsp.reused(self.sh / 'ios/vk.key', 'K'), '3 shaders for the Mac and iOS')
+        self.assertTrue((self.sh / 'vk/vk_shaders.metallib').is_file())
+        self.assertEqual(nsp.reused(self.sh / 'vk.key', 'K2'), '3 shaders for the Mac')
 
 
 class Nvn(Base):
@@ -95,32 +86,9 @@ class Nvn(Base):
         self.assertTrue((self.sh / f'mac-b-{CHAIN}.key').is_file()); self.assertEqual([p.name for p in (self.sh / 'cache').iterdir()], [f'b-{CHAIN}.img'])
         self.assertEqual(self.build(True), self.sh / 'cache'); self.assertEqual(self.ran, [])
 
-    def test_mac_after_ios(self):
-        self.assertEqual(self.build(False), self.sh / 'ios')
-        self.assertEqual(self.ran[0][1]['IOSOUT'], str(self.sh / 'ios'))
-        self.assertEqual(self.ran[0][1]['DMSH_TARGETS'], 'ios')
-        self.assertFalse((self.sh / f'mac-b-{CHAIN}.key').exists())
-        self.assertFalse(nsp.shader_lib.has_library(self.sh / 'cache' / f'b-{CHAIN}'))
-        self.assertEqual(self.build(True), self.sh / 'cache'); self.assertEqual(len(self.ran), 1)
-        self.assertEqual(self.ran[0][1]['DMSH_TARGETS'], 'mac')
-        self.assertEqual(self.build(True), self.sh / 'cache'); self.assertEqual(self.ran, [])
 
-    def test_ios_repeat_reuses_its_target(self):
-        self.build(False)
-        self.assertEqual(self.build(False), self.sh / 'ios'); self.assertEqual(self.ran, [])
 
-    def test_ios_after_mac_keeps_mac_libraries(self):   # the Mac run command a Mac-only build printed still finds its libraries after an iOS build
-        self.build(True)
-        self.assertEqual(self.build(False), self.sh / 'ios'); self.assertEqual(len(self.ran), 1)
-        self.assertEqual(self.ran[0][1]['DMSH_TARGETS'], 'mac,ios')
-        self.assertTrue(nsp.shader_lib.has_library(self.sh / 'cache' / f'b-{CHAIN}')); self.assertTrue(nsp.shader_lib.has_library(self.sh / 'ios' / f'b-{CHAIN}'))
-        self.assertEqual(self.build(True), self.sh / 'cache'); self.assertEqual(self.ran, [])   # both keys written: the Mac build is reused
-        self.assertEqual(self.build(False), self.sh / 'ios'); self.assertEqual(self.ran, [])
 
-    def test_ios_after_mac_of_another_chain(self):   # libraries of another chain version are not this build's to keep
-        self.build(True)
-        (self.sh / 'cache' / f'b-{CHAIN}.img').rename(self.sh / 'cache' / 'b-ba9876543210.img')
-        self.build(False); self.assertEqual(self.ran[0][1]['DMSH_TARGETS'], 'ios')
 
     def stale(self):   # two older chain versions' libraries and keys, in both library folders
         for old in ('157e1b96c8da', 'a78f966a7b38'):
@@ -135,24 +103,24 @@ class Nvn(Base):
         self.stale()
         said = []
         with mock.patch.object(nsp, 'say', said.append):
-            self.assertEqual(self.build(False), self.sh / 'ios')
-        self.assertEqual(self.left(), [f'cache/b-{CHAIN}.img', f'ios/b-{CHAIN}.img', f'ios/b-{CHAIN}.key'])
-        self.assertTrue(nsp.shader_lib.has_library(self.sh / 'ios' / f'b-{CHAIN}'))
+            self.assertEqual(self.build(True), self.sh / 'cache')
+        self.assertEqual(self.left(), [f'cache/b-{CHAIN}.img', f'mac-b-{CHAIN}.key'])
+        self.assertTrue(nsp.shader_lib.has_library(self.sh / 'cache' / f'b-{CHAIN}'))
         self.assertEqual([m for m in said if m.startswith('removed old shader libraries')], ['removed old shader libraries b-157e1b96c8da, b-a78f966a7b38 (0.4 KB) to obsolete/'])
         moved = list((self.sh.parent / 'obsolete').iterdir())   # into this build's folder there, at their places in the build folder
         self.assertEqual(len(moved), 1); self.assertTrue(nsp.STAMP.match(moved[0].name) and moved[0].name.endswith(' build'), moved[0].name)
         self.assertTrue((moved[0] / 'shader/ios/b-157e1b96c8da').exists() and (moved[0] / 'shader/mac-b-a78f966a7b38.key').exists())
         self.stale(); said.clear()   # a reused build prunes too
         with mock.patch.object(nsp, 'say', said.append):
-            self.build(False)
-        self.assertEqual(self.ran, []); self.assertEqual(len(self.left()), 3)
+            self.build(True)
+        self.assertEqual(self.ran, []); self.assertEqual(len(self.left()), 2)
 
     def test_failed_build_keeps_stale_chains(self):   # nothing goes before the new libraries exist
         self.stale(); before = self.left()
         def failing(cmd, log, env=None, cwd=None, on_line=None): raise nsp.BuildError('translator failed')
-        with mock.patch.object(nsp, 'run', failing), self.assertRaises(nsp.BuildError): self.build(False)
+        with mock.patch.object(nsp, 'run', failing), self.assertRaises(nsp.BuildError): self.build(True)
         self.assertEqual(self.left(), before)
-        with mock.patch.object(nsp, 'run', lambda *a, **k: None), self.assertRaises(nsp.BuildError): self.build(False)   # no libraries written
+        with mock.patch.object(nsp, 'run', lambda *a, **k: None), self.assertRaises(nsp.BuildError): self.build(True)   # no libraries written
         self.assertEqual(self.left(), before)
 
     def test_failed_prune_keeps_the_build(self):   # a folder that cannot be removed is a [RED] line; the others go and the build still returns its libraries
@@ -162,8 +130,8 @@ class Nvn(Base):
             if p.name == 'b-157e1b96c8da' and p.parent.name == 'ios': raise PermissionError(13, 'Permission denied', str(p))
             real(work, p)
         with mock.patch.object(nsp, 'retire', stuck), mock.patch.object(nsp, 'say', said.append):
-            self.assertEqual(self.build(False), self.sh / 'ios')
-        self.assertEqual(self.left(), sorted([f'cache/b-{CHAIN}.img', 'ios/b-157e1b96c8da', f'ios/b-{CHAIN}.img', f'ios/b-{CHAIN}.key']))
+            self.assertEqual(self.build(True), self.sh / 'cache')
+        self.assertEqual(self.left(), sorted([f'cache/b-{CHAIN}.img', 'ios/b-157e1b96c8da', f'mac-b-{CHAIN}.key']))
         self.assertEqual(len([m for m in said if m.startswith('[RED] could not remove old shader libraries')]), 1)
         self.assertEqual(len([m for m in said if m.startswith('removed old shader libraries b-157e1b96c8da, b-a78f966a7b38 (')]), 1)
 
@@ -171,7 +139,7 @@ class Nvn(Base):
         self.build(True)
         for n in ('cas', 'b-notahexchain', 'b-0123456789abcd', 'mine'): (self.sh / 'cache' / n).mkdir()
         (self.sh / 'cache' / 'b-ffffffffffff').write_text('a file, not a library folder')
-        self.build(False)
+        self.build(True)
         self.assertEqual(sorted(p.name for p in (self.sh / 'cache').iterdir()), sorted(['b-0123456789abcd', 'b-ffffffffffff', 'b-notahexchain', f'b-{CHAIN}.img', 'mine']))   # an empty old cache's folder goes
 
     def test_a_folder_from_before_becomes_one_file_without_a_build(self):   # a reused step: nothing is translated again
@@ -189,41 +157,6 @@ class Nvn(Base):
         self.assertFalse(there[0]); self.assertTrue(image.is_file()); self.assertNotEqual(image.stat().st_ino, before)
         self.assertFalse((self.sh / 'cache' / f'b-{CHAIN}').exists())
 
-    def build_ios(self, pull):
-        self.ran.clear()
-        return nsp.build_shaders(sys.executable, REPO, self.sh, REPO / 'dm/gfx/tools/dmsh_xlate_bin/dmsh_xlate', {'WORK': str(self.tmp), 'IOSOUT': '/elsewhere'}, self.logs, self.g, pkg_key='P', mac=False, pull=pull)
-
-    def test_the_iphone_image_leaves_out_what_its_app_does_not_read(self):
-        real = nsp.shader_lib.pack
-        def with_pulling(lib, say=print, leave_out=False):   # the stand-in build makes no pulling library: one in the folder, as dmsh_build.py's
-            if Path(lib).is_dir(): (Path(lib) / 'k_bp.metallib').write_bytes(b'pull')
-            return real(lib, say, leave_out)
-        ios = self.sh / 'ios' / f'b-{CHAIN}'
-        with mock.patch.object(nsp.shader_lib, 'pack', with_pulling):
-            self.build_ios(False)
-            self.assertEqual(len(self.ran), 1); self.assertTrue(nsp.shader_lib.left_out_pulling(ios))
-            self.assertEqual(self.ran[0][1].get('DMSH_IOS_PULL'), '0')   # not compiled either
-            self.assertFalse((nsp.shader_lib.view(ios) / 'k_bp.metallib').exists())
-            self.assertTrue((nsp.shader_lib.view(self.sh / 'cache' / f'b-{CHAIN}') / 'k_bp.metallib').exists(), 'only the iPhone\'s')
-            image = Path(f'{ios}.img'); before = image.stat().st_mtime_ns
-            self.build_ios(False); self.assertEqual(self.ran, []); self.assertEqual(image.stat().st_mtime_ns, before)   # reused, and the file the IPA reuses is untouched
-            self.build_ios(True); self.assertEqual(len(self.ran), 1)   # now the app reads them: not reused, and made again
-            self.assertNotIn('DMSH_IOS_PULL', self.ran[0][1])
-            self.assertFalse(nsp.shader_lib.left_out_pulling(ios)); self.assertTrue((nsp.shader_lib.view(ios) / 'k_bp.metallib').exists())
-            self.build_ios(True); self.assertEqual(self.ran, [])
-            self.build_ios(False); self.assertEqual(self.ran, []); self.assertTrue(nsp.shader_lib.left_out_pulling(ios))   # no longer read: taken out with no build
-
-    def test_who_reads_the_iphones_pulling_libraries(self):
-        def g(mtl4='off', pairs=False, gpu=''):
-            return types.SimpleNamespace(get=lambda k, d='': {'pso_mtl4': mtl4, 'pso_gpu': gpu}.get(k, d), table=lambda n: self.tmp / ('c1_full.tsv' if pairs else 'absent'))
-        want = nsp.ios_wants_pulling
-        self.build(True)   # the stand-in writes the file that stands for a game's shader pairs here
-        self.assertTrue(want(g(), 'none', False, {}))   # the player can turn on Metal 4/prebuild on the device
-        self.assertTrue(want(g(), 'none', True, {}))   # the Xcode copy phase takes them always
-        self.assertTrue(want(g('on'), 'none', False, {})); self.assertFalse(want(g('on'), 'none', False, {'IOS_PULL': '0'})); self.assertTrue(want(g(), 'none', False, {'IOS_PULL': '1'}))
-        self.assertTrue(want(g(pairs=True), 'g18p', False, {}))   # the archive is made of them
-        self.assertTrue(want(g(), 'g18p', False, {}))   # no offline archive: runtime lists can still need pulling entries
-        self.assertEqual(nsp.ios_gpus('', g()), 'none'); self.assertEqual(nsp.ios_gpus('', g('on')), 'g18p'); self.assertEqual(nsp.ios_gpus('', g('on', gpu='g18p g17p')), 'g18p,g17p'); self.assertEqual(nsp.ios_gpus('g16p', g()), 'g16p')
 
     def test_old_chain_images_go_too(self):
         self.build(True)
@@ -240,26 +173,26 @@ class Nvn(Base):
     def test_cli_tidies_the_work_folder_after_a_build_that_succeeded(self):
         folder = self.sh.parent / 'nsp'; (folder / '0100000000000000-work').mkdir(parents=True); (folder / 'notes-work').mkdir()
         def failed(args): raise nsp.BuildError('stopped')
-        with mock.patch.object(nsp, 'NSP_FOLDER', folder), mock.patch.object(nsp, 'parse_args'), mock.patch.object(nsp.PROG, 'say'), mock.patch.object(nsp.tree_tar, 'pack_quiet') as tidy:   # NSP_FOLDER as main leaves it
+        with mock.patch.object(nsp, 'NUP_FOLDER', folder), mock.patch.object(nsp, 'parse_args'), mock.patch.object(nsp.PROG, 'say'), mock.patch.object(nsp.tree_tar, 'pack_quiet') as tidy:   # NUP_FOLDER as main leaves it
             with mock.patch.object(nsp, 'main', failed): self.assertEqual(nsp.cli([]), 1)
             tidy.assert_not_called()
             with mock.patch.object(nsp, 'main'): self.assertEqual(nsp.cli([]), 0)
         self.assertEqual([c.args[0].name for c in tidy.call_args_list], ['0100000000000000-work'])
 
     def test_a_cache_from_before_moves_into_the_one_file(self):   # even by a reused build, and a build that runs never finds a folder
-        self.build(False)
+        self.build(True)
         old = self.sh / 'cache/cas/metallib/mac/ab'; old.mkdir(parents=True); (old / 'abcd.metallib').write_bytes(b'compiled')
-        self.build(False)
+        self.build(True)
         self.assertEqual(self.ran, [])
         self.assertFalse((self.sh / 'cache/cas').exists())
         self.assertEqual(self.store().get('metallib/mac/abcd.metallib'), b'compiled')
-        (self.sh / 'ios' / f'b-{CHAIN}.key').unlink()
+        (self.sh / f'mac-b-{CHAIN}.key').unlink()
         seen = []
         real = nsp.run
         def looks(cmd, log, env=None, cwd=None, on_line=None):
             seen.append((self.sh / 'cache/cas').exists())
             return real(cmd, log, env=env, cwd=cwd, on_line=on_line)
-        with mock.patch.object(nsp, 'run', looks): self.build(False)
+        with mock.patch.object(nsp, 'run', looks): self.build(True)
         self.assertEqual(seen, [False])
 
     def store(self):
@@ -278,26 +211,26 @@ class Nvn(Base):
     def test_prune_shader_cache(self):   # entries the build did not list go once it succeeded; a listed one, one newer than the list and other names stay; only the sources count
         self.cas(LIVE, OLD, 'notadigest')
         said = []
-        with mock.patch.object(nsp, 'say', said.append): self.build(False)
+        with mock.patch.object(nsp, 'say', said.append): self.build(True)
         self.cas(NEW, when=nsp.time.time() + 3600)   # published by another build sharing the cache after this one's list
         self.assertEqual(self.entries(), {LIVE, NEW, 'notadigest'})
         self.assertEqual([m for m in said if 'shader cache entries' in m], ['removed old shader cache entries: 1 (0.1 KB)'])
         self.cas(OLD); said.clear()   # a reused build prunes too
-        with mock.patch.object(nsp, 'say', said.append): self.build(False)
+        with mock.patch.object(nsp, 'say', said.append): self.build(True)
         self.assertEqual(self.ran, []); self.assertNotIn(OLD, self.entries()); self.assertIn(NEW, self.entries())
 
     def test_older_compile_caches_go_with_a_build(self):   # other chains' files and the one file from before generations, once this chain has its own; a failed build keeps them
         old = nsp.shader_cache.Store(self.sh / 'cache/cas.db'); old.put('metallib/ios/i.metallib', b'ios'); old.close()
         other = nsp.shader_cache.Store(self.sh / 'cache/cas-fedcba987654.db'); other.put('metallib/mac/m.metallib', b'mac'); other.close()
-        self.build(False)
+        self.build(True)
         self.assertTrue((self.sh / 'cache/cas.db').exists())   # the chain has no file of its own yet
         self.store().put('metallib/mac/a.metallib', b'a')
-        (self.sh / 'ios' / f'b-{CHAIN}.key').unlink()   # not reused: the step runs, and fails
+        (self.sh / f'mac-b-{CHAIN}.key').unlink()   # not reused: the step runs, and fails
         def failing(cmd, log, env=None, cwd=None, on_line=None): raise nsp.BuildError('translator failed')
-        with mock.patch.object(nsp, 'run', failing), self.assertRaises(nsp.BuildError): self.build(False)
+        with mock.patch.object(nsp, 'run', failing), self.assertRaises(nsp.BuildError): self.build(True)
         self.assertTrue((self.sh / 'cache/cas-fedcba987654.db').exists())
         said = []
-        with mock.patch.object(nsp, 'say', said.append): self.build(False)
+        with mock.patch.object(nsp, 'say', said.append): self.build(True)
         self.assertEqual(sorted(p.name for p in (self.sh / 'cache').glob('cas*.db')), [f'cas-{CHAIN}.db'])
         self.assertEqual(self.store().get('metallib/ios/i.metallib'), b'ios')
         self.assertTrue(any(m.startswith('removed old shader compile caches ') and m.endswith(' to obsolete/') for m in said), said)
@@ -317,18 +250,18 @@ class Nvn(Base):
         self.assertFalse(ob.exists()); self.assertEqual(said, [])
 
     def test_prune_shader_cache_needs_success_and_the_list(self):   # a failed build, or libraries from before the list, keep every entry
-        self.build(False); self.cas(OLD)
-        (self.sh / 'ios' / f'b-{CHAIN}.key').unlink()   # not reused: the step runs, and fails
+        self.build(True); self.cas(OLD)
+        (self.sh / f'mac-b-{CHAIN}.key').unlink()   # not reused: the step runs, and fails
         def failing(cmd, log, env=None, cwd=None, on_line=None): raise nsp.BuildError('translator failed')
-        with mock.patch.object(nsp, 'run', failing), self.assertRaises(nsp.BuildError): self.build(False)
+        with mock.patch.object(nsp, 'run', failing), self.assertRaises(nsp.BuildError): self.build(True)
         self.assertIn(OLD, self.entries())
-        self.build(False); self.assertNotIn(OLD, self.entries())
+        self.build(True); self.assertNotIn(OLD, self.entries())
         nsp.shader_lib.expand(self.sh / 'cache' / f'b-{CHAIN}'); (self.sh / 'cache' / f'b-{CHAIN}' / '_b_cas.txt').unlink(); self.cas(OLD)
-        self.build(False)
+        self.build(True)
         self.assertEqual(self.ran, []); self.assertIn(OLD, self.entries())
 
     def test_no_stamp(self):   # Mac libraries no full build stamped (an interrupted one): no table can name them, so neither key reuses them
-        self.build(False)
+        self.build(True)
         nsp.shader_lib.expand(self.sh / 'cache' / f'b-{CHAIN}'); (self.sh / 'cache' / f'b-{CHAIN}' / 'inputs.tsv').unlink()
         self.assertEqual(self.build(True), self.sh / 'cache'); self.assertEqual(len(self.ran), 1)
         self.assertEqual(nsp.shader_lib.read_stamp(self.sh / 'cache' / f'b-{CHAIN}')['game'], '0100535012974000')

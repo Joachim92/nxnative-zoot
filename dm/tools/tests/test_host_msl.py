@@ -74,13 +74,11 @@ class HostMSL(unittest.TestCase):
         for d in dirs: (self.root / d).mkdir(parents=True, exist_ok=True)
         (self.root / 'dm/games/game.py').touch()
 
-    def test_mac_and_ios_use_their_deployment_targets(self):
+    def test_mac_uses_its_deployment_target(self):
         self.make()
         minimum = (self.root / 'dm/mac/min_os.mk').read_text().split('MACOS_MIN := ')[1].split()[0]
         self.assertIn(f'-mmacosx-version-min={minimum}', self.compiles()[-1])
-        self.make('MSL_SDK=iphoneos')
-        self.assertIn('-mios-version-min=26.0', self.compiles()[-1])
-        self.assertIn('iphoneos', self.compiles()[-1])
+
 
     def test_compiler_installation_recovers_without_cleaning(self):
         self.env['TEST_METAL_VERSION'] = ''
@@ -157,7 +155,7 @@ class HostMSL(unittest.TestCase):
             self.assertEqual(len(builds), 4)
 
     def test_nsp_packer_generates_and_fingerprints_the_header(self):
-        nsp = script('build_ipa_from_nsp')
+        nsp = script('build_ipa_from_nup')
         self.host_dirs(nsp.HOST_DIRS)
         real_run = subprocess.run
         out = self.root / 'packed/dmhost'
@@ -191,7 +189,7 @@ class HostMSL(unittest.TestCase):
             self.assertEqual(len(builds), 3)
 
     def test_decoder_identity_normalizes_only_chain_and_verifies_executable(self):
-        nsp = script('build_ipa_from_nsp')
+        nsp = script('build_ipa_from_nup')
         self.host_dirs(nsp.HOST_DIRS)
         out = self.root / 'packed/dmhost'; logs = self.root / 'logs'; logs.mkdir()
         chain = self.root / nsp.CHAIN_H; chain.write_text('#define DMSH_CHAIN "aaaaaaaaaaaa"\n')

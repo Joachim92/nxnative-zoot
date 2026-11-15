@@ -89,10 +89,10 @@ class AlphaVariant(unittest.TestCase):
         self.assertFalse(variant(BASE.replace('float4 gl_FragCoord [[position]])', f'float4 gl_FragCoord [[position]], constant float& x [[buffer({dmsh_abi.ALPHA_BUFFER})]])', 1))[1])
 
     @unittest.skipUnless(shutil.which('xcrun'), 'requires Metal compilers')
-    def test_compiles_on_both_platforms(self):
+    def test_compiles_on_macos(self):
         with tempfile.TemporaryDirectory() as d:
             for name, src in (('base', BASE), ('args', ARGS), ('early', BASE.replace('fragment main0_out main0(', '[[ early_fragment_tests ]] fragment main0_out main0('))):
-                for sdk in ('macosx', 'iphoneos'):
+                for sdk in ('macosx',):
                     with self.subTest(shader=name, sdk=sdk):
                         try: compile_lib(variant(src)[0], pathlib.Path(d), name + '_' + sdk, sdk)
                         except subprocess.CalledProcessError as e: self.fail(e.stderr)

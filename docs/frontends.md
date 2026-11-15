@@ -2,16 +2,16 @@
 
 A graphical app that packs games, keeps a library of them or starts them is a project of its own that builds on nxnative. [NX2Apple](https://github.com/LNPANDY/NX2Apple), [NX Play](https://github.com/varyform/nx-native-wrapper) and [NxNative Launcher](https://github.com/rennan101/nxnative_Launcher) are such apps. This page lists what such an app can rely on: how it runs a build and follows it, what a built app says about its game's settings, and how it starts a game with them. None of it needs a change to nxnative; when a front end needs more, the piece it needs is an issue or a small PR here.
 
-- [Building: the NSP script](#building-the-nsp-script)
+- [Building: the NUP script](#building-the-nup-script)
 - [The settings list](#the-settings-list)
 - [Starting a game](#starting-a-game)
 - [An app that hosts the engine](#an-app-that-hosts-the-engine)
 - [Following main](#following-main)
 - [What a front end cannot see yet](#what-a-front-end-cannot-see-yet)
 
-## Building: the NSP script
+## Building: the NUP script
 
-`scripts/build_ipa_from_nsp.py <NSP folder>` builds one game: an IPA by default, a Mac app with `--platform mac-app`, at the path `-o` names. Its options are in [The packing script in detail](development.md#the-packing-script-in-detail) and `--help`.
+`scripts/build_ipa_from_nup.py <game.nup>` builds one game: an IPA by default, a Mac app with `--platform mac-app`, at the path `-o` names. The positional input is a `.nup` file or a folder containing exactly one NUP; `NSP_DIR` is now `NUP_PATH`, and `-k` / `--keys` has been removed. Its options are in [The packing script in detail](development.md#the-packing-script-in-detail) and `--help`.
 
 With `--progress json` it asks nothing and writes one JSON object per line on stdout. Every object has `ev` (the event) and `t` (Unix time, seconds):
 
@@ -25,7 +25,7 @@ With `--progress json` it asks nothing and writes one JSON object per line on st
 | `game` | `title_id` (the base game's, as the app's `DMTitleID`), `name`, `version`, `bundle_id` (what the app will carry, after `--app-name` and `--bundle-id`), `out` (the IPA or Mac app the build will write; `null` for `--prepare-xcode`), `icon` (the image given with `--icon`, else the game's own icon as extracted, a 256×256 `icon.jpg` in the build folder, else the image given with `--fallback-icon`, or `null` without any; pass a stand-in with `--fallback-icon` rather than `--icon`, so a game that carries an icon keeps it) | once, when the app's name, version and bundle ID are settled, before the shader stages; not for `--platform mac`, which makes no app. Copy the icon before the build ends: an IPA build without `--keep-extracted` deletes the extraction it is in. A `say` with the same news follows |
 | `say` | `msg` | a message; one starting with `[RED] ` is an error |
 
-The exit code is 0 for a finished build, 1 for a build that stopped on an error (its last `say` says why, starting with `[RED] `; an unexpected error also prints its traceback on stderr), 2 for invalid command-line arguments, 130 when interrupted, 129 when the terminal it runs in closed (SIGHUP, stopped as for SIGTERM), and 143 when stopped by SIGTERM (a front end's cancel: as for an interrupt, the running tool and everything it started get the signal first, and what is left of them 5 seconds later is killed; [Stopping a build left its tools running](reference/packing.md#stopping-a-build-left-its-tools-running)). Argument parsing happens before JSON mode starts: an argument error writes its usage and error to stderr and emits no JSON events. A front end must check the process's exit status and capture stderr as well as the JSON stream. Each tool's full output goes to `<NSP folder>/<title ID>_build/logs/`, not to stdout. The build folder `<title ID>_build/` keeps what the next build can reuse, so a second build after a change takes a fraction of the first. A front end that keeps each game's build elsewhere passes `--work-dir <folder>`: that folder is the build folder, used as given (the script does not add `<title ID>_build`), so the front end names it per game; the logs are in its `logs/`, and the provisional profile of a game without one in `profile/`, so a front end that reuses the folder for a game keeps its profile (one from an earlier run in `<NSP folder>/<title ID>_build/profile` is copied there once, and stays). Without `-o`, the IPA or Mac app goes to the folder holding it, so give `-o` to put it somewhere else.
+The exit code is 0 for a finished build, 1 for a build that stopped on an error (its last `say` says why, starting with `[RED] `; an unexpected error also prints its traceback on stderr), 2 for invalid command-line arguments, 130 when interrupted, 129 when the terminal it runs in closed (SIGHUP, stopped as for SIGTERM), and 143 when stopped by SIGTERM (a front end's cancel: as for an interrupt, the running tool and everything it started get the signal first, and what is left of them 5 seconds later is killed; [Stopping a build left its tools running](reference/packing.md#stopping-a-build-left-its-tools-running)). Argument parsing happens before JSON mode starts: an argument error writes its usage and error to stderr and emits no JSON events. A front end must check the process's exit status and capture stderr as well as the JSON stream. Each tool's full output goes to `<NUP folder>/<title ID>_build/logs/`, not to stdout. The build folder `<title ID>_build/` keeps what the next build can reuse, so a second build after a change takes a fraction of the first. A front end that keeps each game's build elsewhere passes `--work-dir <folder>`: that folder is the build folder, used as given (the script does not add `<title ID>_build`), so the front end names it per game; the logs are in its `logs/`, and the provisional profile of a game without one in `profile/`, so a front end that reuses the folder for a game keeps its profile (one from an earlier run in `<NUP folder>/<title ID>_build/profile` is copied there once, and stays). Without `-o`, the IPA or Mac app goes to the folder holding it, so give `-o` to put it somewhere else.
 
 ## The settings list
 
@@ -118,7 +118,7 @@ nxnative has no releases or tags: a front end pins a commit and moves it forward
 | What changed | The command |
 |---|---|
 | This page, the settings list's schema, the settings a game can offer | `git log -p A..B -- docs/frontends.md docs/launcher.schema.json dm/games/settings.tsv` |
-| The NSP script's options | `git diff A..B -- scripts/build_ipa_from_nsp.py \| grep add_argument` |
+| The NUP script's options | `git diff A..B -- scripts/build_ipa_from_nup.py \| grep add_argument` |
 | The environment switches, with each one's class (`switch`, `path`, `diagnostic`) | `git diff A..B -- docs/env_switches.tsv` |
 | The shader chain: each game's shaders are rebuilt at its next build, which the `shaders_stale` event reports | `git log --oneline A..B -- dm/gfx/nvn/dmsh_chain.h` |
 
@@ -136,4 +136,4 @@ Most commits have none, and commits from before this section have none either. A
 
 ## What a front end cannot see yet
 
-While a game runs, the host says what happens only in its log, as text meant for people: a controller that connects or goes away, the preparing of shaders before the first frame, a red line. A front end that reads the log to show these would break when a line's wording changes. Events a program can read (one JSON object per line, as the NSP script's) would be the next piece of this interface; until then, treat log lines as diagnostics, not as an interface.
+While a game runs, the host says what happens only in its log, as text meant for people: a controller that connects or goes away, the preparing of shaders before the first frame, a red line. A front end that reads the log to show these would break when a line's wording changes. Events a program can read (one JSON object per line, as the NUP script's) would be the next piece of this interface; until then, treat log lines as diagnostics, not as an interface.

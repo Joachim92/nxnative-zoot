@@ -76,13 +76,13 @@ class FeedbackTests(unittest.TestCase):
         self.assertLess(source.index('uint dm_linear'), source.index('n = dm_tf.order[dm_linear]'))
 
     @unittest.skipUnless(shutil.which('xcrun'), 'requires Metal compilers')
-    def test_vertex_and_geometry_entries_compile_for_both_platforms(self):
+    def test_vertex_and_geometry_entries_compile_for_macos(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for geometry in (False, True):
                 source = root / ('geometry.metal' if geometry else 'vertex.metal')
                 source.write_text(fixture(geometry))
-                for sdk in ('macosx', 'iphoneos'):
+                for sdk in ('macosx',):
                     with self.subTest(geometry=geometry, sdk=sdk):
                         result = subprocess.run(['xcrun', '-sdk', sdk, 'metal', '-c', '-fmodules-cache-path=' + str(root / sdk), str(source), '-o', str(root / (sdk + '.air'))], capture_output=True, text=True)
                         self.assertEqual(result.returncode, 0, result.stderr)

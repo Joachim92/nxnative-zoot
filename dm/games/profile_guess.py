@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Provisional game profiles: the profile keys a game's own files decide, for a game without a hand-made profile in dm/games (scripts/build_ipa_from_nsp.py writes them).
+# Provisional game profiles: the profile keys a game's own files decide, for a game without a hand-made profile in dm/games (scripts/build_ipa_from_nup.py writes them).
 # facts_of(ExeFS, RomFS) reads the code modules (dynamic symbols, sizes, SDK strings) and the RomFS file headers (a romfs_manifest.tsv from nx_extract --manifest, or a RomFS folder);
 # guess(facts) turns the facts into profile keys, each with the reason written above it in game.tsv. Every rule was checked against the hand-made profiles; --check runs that comparison again.
 # The alias / heap split of a game with virtual address memory that sets a heap needs its heap request:
@@ -242,7 +242,7 @@ def modules_supplying(exefs, want, modules, hooks=None):   # the modules left ou
             if m not in modules and want & e['exports'] and kind(e) not in GPU_DRIVERS}
 
 
-# ---- Shader sources: decided from the game files at every build, not kept in the profile (scripts/build_ipa_from_nsp.py; shader_split.py reads what those steps write) ----
+# ---- Shader sources: decided from the game files at every build, not kept in the profile (scripts/build_ipa_from_nup.py; shader_split.py reads what those steps write) ----
 def shader_sources(imports, glsl_src, glslc_mods, spirv, unreal_paks, trinity_packs=0, legacy_paks=0, gl_names=0, gl_src=0, gl_files=0, oodle_pkz=0, nro_imports=frozenset(), oodle_gfpak=0, oodle_ue3=0, frostbite=False, romfs_glsl=0):
     """{name: (value, reason)}: graphics (vulkan when main imports Vulkan functions and not nvnBootstrapLoader; gl when it imports eglCreateWindowSurface and names glShaderSource, so it compiles
     GLSL through OpenGL (gl_names: how often main has that name; Absolum imports the same EGL functions for SDL3 but renders with NVN and names no GL function); else nvn; vkGetInstanceProcAddr
@@ -463,7 +463,7 @@ def engine(F):   # keys that follow from the engine rather than from a general s
     return {}
 
 
-# ---- The heap check (scripts/build_ipa_from_nsp.py heap_check): host log lines → profile keys ----
+# ---- The heap check (scripts/build_ipa_from_nup.py heap_check): host log lines → profile keys ----
 def depth_signal(log, g):
     """{'depth_mode': (value, reason)} when a check boot's host log shows the game setting a depth mode the profile does not say; g is the profile the run used. Only the game's own calls count
     (hle_nvn.c nvnDeviceSetDepthMode, the last one): the [nvn-mtl] lines also report the host's reset to GL at device init. No call means unknown, not GL: the boot may have stopped before the

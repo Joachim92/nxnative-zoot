@@ -84,12 +84,12 @@ class Labels(unittest.TestCase):
         self.assertEqual(self.names('Machine gun hosting cinema'), set())   # whole words
 
     def test_body_words_are_not_areas(self):
-        self.assertEqual(self.names('Black screen', 'Built with scripts/build_ipa_from_nsp.py on a Mac, Vulkan.'), set())
+        self.assertEqual(self.names('Black screen', 'Built with scripts/build_ipa_from_nup.py on a Mac, Vulkan.'), set())
 
     def test_form_platform(self):
         form = '### How it was built and run\n\n%s\n\n### Device and OS\n\nMacBook Pro'
         self.assertEqual(self.names('Black screen', form % 'Mac app (--platform mac-app)'), {'mac'})
-        self.assertEqual(self.names('Black screen', form % 'iPhone or iPad, unsigned IPA from build_ipa_from_nsp.py'), {'ios'})
+        self.assertEqual(self.names('Black screen', form % 'iPhone or iPad, unsigned IPA from build_ipa_from_nup.py'), {'ios'})
         self.assertEqual(self.names('Black screen', form % 'The NSP script failed before anything ran'), set())
 
     def test_kind_from_the_form(self):

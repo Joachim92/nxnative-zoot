@@ -44,7 +44,7 @@ def weak_imports(data):
 
 
 def nsp_script():
-    spec = importlib.util.spec_from_file_location('build_ipa_from_nsp_native', REPO / 'scripts/build_ipa_from_nsp.py')
+    spec = importlib.util.spec_from_file_location('build_ipa_from_nup_native', REPO / 'scripts/build_ipa_from_nup.py')
     assert spec and spec.loader
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     return m

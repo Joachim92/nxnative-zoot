@@ -1,4 +1,4 @@
-"""NSP script environment checks (scripts/build_ipa_from_nsp.py), all before the extraction: an iOS build without Xcode's iOS SDK, a shader translator that does not start
+"""NSP script environment checks (scripts/build_ipa_from_nup.py), all before the extraction: an iOS build without Xcode's iOS SDK, a shader translator that does not start
 with the .NET it is given, a missing glslangValidator, and a Python under Rosetta each stop the build at once instead of at a shader step minutes later.
 Every input (xcrun, xcode-select, sysctl, the translator, PATH) is mocked: no Xcode, .NET, glslang or Rosetta needed."""
 import importlib.util
@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
-spec = importlib.util.spec_from_file_location('build_ipa_from_nsp', REPO / 'scripts/build_ipa_from_nsp.py')
+spec = importlib.util.spec_from_file_location('build_ipa_from_nup', REPO / 'scripts/build_ipa_from_nup.py')
 assert spec and spec.loader
 nsp = importlib.util.module_from_spec(spec); spec.loader.exec_module(nsp)
 sys.path.insert(0, str(REPO / 'dm/gfx/tools'))
@@ -59,7 +59,7 @@ class ToolPath(unittest.TestCase):   # issue #1474: TOOL_PATHS are fallbacks, so
 
 
 class Prereqs(unittest.TestCase):
-    def check(self, mac=False, which=lambda *a, **k: '/x', capstone=5, **kw):
+    def check(self, mac=True, which=lambda *a, **k: '/x', capstone=5, **kw):
         calls = []
         with tempfile.TemporaryDirectory() as d, mock.patch.object(nsp, '_importable', lambda m: True), mock.patch.object(nsp.shutil, 'which', which), \
                 mock.patch.object(nsp.subprocess, 'run', fake_run(calls=calls, **kw)), mock.patch.dict(sys.modules, capstone=fake_capstone(capstone)):
@@ -67,12 +67,7 @@ class Prereqs(unittest.TestCase):
             try: nsp.check_prereqs({'PATH': '/usr/bin'}, xlate, mac)
             finally: self.calls = calls
 
-    def test_ios_without_sdk_stops_before_the_metal_check(self):   # whose message would blame the Metal toolchain
-        with self.assertRaisesRegex(nsp.BuildError, r'iOS SDK is not installed.*Components.*downloadPlatform iOS'): self.check(sdk_rc=1)
-        self.assertFalse(any('metal' in c for c in self.calls))
 
-    def test_command_line_tools_selected(self):
-        with self.assertRaisesRegex(nsp.BuildError, r'Command Line Tools.*xcode-select -s /Applications/Xcode.app'): self.check(sdk_rc=1, devdir='/Library/Developer/CommandLineTools')
 
     def test_mac_build_does_not_ask_for_the_ios_sdk(self):   # own_compilers.py lets a Mac-only shader build go on without the iOS compiler
         self.check(mac=True, sdk_rc=1)

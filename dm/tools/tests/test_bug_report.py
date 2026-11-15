@@ -178,13 +178,6 @@ class BugReport(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn('not found', zipfile.ZipFile(out).read('report.md').decode())
 
-    def test_ios_log_and_binary(self):
-        ios = self.root / 'log.txt'; ios.write_text('ios line\n')
-        code, out = self.run_main(TID, '--ios-log', str(ios))
-        self.assertIn('logs/ios/log.txt', self.names(out))
-        ios.write_bytes(b'\0\0binary')
-        code, out = self.run_main(TID, '--ios-log', str(ios))
-        self.assertEqual(code, 0); self.assertNotIn('logs/ios/log.txt', self.names(out))
 
     def test_crash_reports(self):
         d = self.home / 'Library/Logs/DiagnosticReports'

@@ -88,9 +88,9 @@ class LogicVariant(unittest.TestCase):
         self.assertFalse(variant(BASE.replace('float4 gl_FragCoord [[position]],', 'float4 gl_FragCoord [[position]], float4 fb [[color(0)]],', 1))[1])
 
     @unittest.skipUnless(shutil.which('xcrun'), 'requires Metal compilers')
-    def test_compiles_on_both_platforms(self):
+    def test_compiles_on_macos(self):
         with tempfile.TemporaryDirectory() as d:
-            for sdk in ('macosx', 'iphoneos'):
+            for sdk in ('macosx',):
                 with self.subTest(sdk=sdk):
                     try: compile_lib(variant(BASE)[0], pathlib.Path(d), 'logic_' + sdk, sdk)
                     except subprocess.CalledProcessError as e: self.fail(e.stderr)

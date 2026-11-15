@@ -10,7 +10,7 @@ It is not an emulator: the game's own code runs directly on the Apple chip, with
 
 The full [tested games table](dm/games/README.md#games) includes original Switch games, tested builds, engines and graphics APIs. Each game's note records its tested platforms, progress and known issues.
 
-These Switch 2 games have passed Mac gameplay testing. Build them from a [`.nup` file or a dump folder](#switch-2-games):
+These Switch 2 games have passed Mac gameplay testing. Build them from a [`.nup` file](#switch-2-games):
 
 - [The Legend of Zelda: Ocarina of Time](dm/games/0400486024DEC000/README.md)
 
@@ -20,7 +20,7 @@ These Switch 2 games have passed Mac gameplay testing. Build them from a [`.nup`
 
 ## How to play
 
-Built from one `.nup` file or a folder of their files, not from NSPs, and are tested on the Mac only.
+Built from one `.nup` file, and are tested on the Mac only.
 
 ### Build from the command line
 
@@ -34,21 +34,15 @@ The shaders are built with Xcode 27.2's Metal compiler. Select it before step 1:
 xcodebuild -downloadComponent MetalToolchain
 git clone https://github.com/seedds/nxnative.git && cd nxnative
 brew install xcodegen zstd glslang
-python -m pip install lz4 "capstone>=5,<6" fonttools nsz zbic
+python -m pip install lz4 "capstone>=5,<6" fonttools zbic
 ```
 
-**2. Put your game in a folder**: the game, plus its update and DLC if you have them (`.nsp`, `.xci`, `.nsz` or `.xcz`):
+**2. Choose your game’s `.nup` file**, containing the base game, updates and DLC. You can also give a folder containing exactly one NUP.
+
+**3. Build** (no `prod.keys` needed):
 
 ```
-~/Games/MarioWonder/
-  Super Mario Bros. Wonder [010015100B514000][v0].nsp
-  Super Mario Bros. Wonder [010015100B514800][v327680].nsp
-```
-
-**3. Build**, with your game folder and your `prod.keys`:
-
-```
-python3 scripts/build_ipa_from_nsp.py ~/Games/MarioWonder -k ~/keys/prod.keys
+python3 scripts/build_ipa_from_nup.py ~/Games/MarioWonder.nup
 ```
 
 The IPA appears in the game's folder. The first build takes 30–60 minutes and needs free disk space of about twice the game's size plus 10 GB; building again is much faster.
@@ -65,34 +59,19 @@ Controls, saves and settings: [Playing](docs/playing.md).
 
 ### Switch 2 games
 
-A Switch 2 game is built from one [NUP](https://github.com/a55uka/nup) container (a `.nup` file) or a folder of its files, not from NSPs. Neither needs `prod.keys`. A game this project has no profile for is surveyed and gets a provisional profile, as NSPs do ([Port another game](docs/development.md#port-another-game)), which may not boot. You get a Mac app; iPhone and iPad are untested.
+A Switch 2 game is built from one [NUP](https://github.com/a55uka/nup) container (a `.nup` file). It needs `prod.keys`. A game this project has no profile for is surveyed and gets a provisional profile ([Port another game](docs/development.md#port-another-game)), which may not boot. You get a Mac app; iPhone and iPad are untested.
 
 **From a `.nup` file**, which holds the base game, its updates and DLC in one file. Give the file, or a folder that holds it:
 
 ```
-python3 scripts/build_ipa_from_nsp.py ~/Games/DonkeyKongBananza.nup --platform mac-app
+python3 scripts/build_ipa_from_nup.py ~/Games/zoot.nup --platform mac-app
 ```
 
 [Hyrule Warriors: Age of Imprisonment](dm/games/04003F40232DE000/README.md) is played this way: its 47 GB NUP unpacks in under five minutes. A NUP that carries the game's control data (its NACP) and icon gives the app the game's name and icon; otherwise the name comes from the game's profile and the app has no icon unless you give it one with `--icon <image>` (`ICON` in Spyder; a JPEG or PNG of any size).
 
 A NUP without the base game also works, when its base package is empty or it has none and its updates are marked `standalone_update`: the update is taken as the whole game, and the script says so. If the game then stops on missing files, that update holds only what changed: pack a NUP with the base game. The newest update is selected by default; `--package v<N>` selects another version in the container. Such a container has no `v0` (base game) to select.
 
-**From a folder of files**. The script expects this layout (`updates` and `dlc` are optional):
-
-```
-~/Games/DonkeyKongBananza/
-  base/exefs/                     main, main.npdm, sdk, rtld
-  base/romfs/
-  updates/458752/exefs/           the update's version, as a decimal number
-  updates/458752/romfs/           the patched RomFS, not a patch
-  dlc/040074a01bf13001/0/romfs/   the DLC's title ID
-```
-
-```
-python3 scripts/build_ipa_from_nsp.py ~/Games/DonkeyKongBananza --platform mac-app
-```
-
-An update's folder alone will do (no `base/`), and so will `exefs/` and `romfs/` directly in the folder, as `nup extract` writes them, which count as `base/`. The app has no icon, because the folder holds none; `--icon <image>` (`ICON` in Spyder) gives it one. To turn such a folder into a NUP: `nup pack ~/Games/DonkeyKongBananza game.nup`.
+If your game is a folder of extracted files, first create a NUP with `nup pack ~/Games/zoot game.nup`, then give `game.nup` to the build script.
 
 ## For developers
 

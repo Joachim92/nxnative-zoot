@@ -205,10 +205,10 @@ class ProjectiveSample(unittest.TestCase):
                          ('not divided by w', FS.replace('float _67 = 1.0 / _57;', 'float _67 = 2.0 / _57;'))):
             with self.subTest(why=why): self.assertEqual(self.calls(src), 'no rewritable sample')
 
-    def test_compiles_on_both_platforms(self):
+    def test_compiles_on_macos(self):
         v, _ = dmsh_fetch.fold(FS, BINDINGS)
         with tempfile.TemporaryDirectory() as d:
-            for sdk in ('macosx', 'iphoneos'):
+            for sdk in ('macosx',):
                 with self.subTest(sdk=sdk):
                     try: compile_lib(v, pathlib.Path(d), 'fs_' + sdk, sdk)
                     except subprocess.CalledProcessError as e: self.fail(e.stderr)
@@ -235,10 +235,10 @@ class PixelPositionSample(unittest.TestCase):
                          ('a name assigned twice', FS_POS.replace('    float2 _286', '    _55 = 0.5;\n    float2 _286'))):
             with self.subTest(why=why): self.assertEqual(self.calls(src), 'no rewritable sample')
 
-    def test_compiles_on_both_platforms(self):
+    def test_compiles_on_macos(self):
         v, _ = dmsh_fetch.fold(FS_POS, BINDINGS)
         with tempfile.TemporaryDirectory() as d:
-            for sdk in ('macosx', 'iphoneos'):
+            for sdk in ('macosx',):
                 with self.subTest(sdk=sdk):
                     try: compile_lib(v, pathlib.Path(d), 'pos_' + sdk, sdk)
                     except subprocess.CalledProcessError as e: self.fail(e.stderr)
@@ -324,10 +324,10 @@ class OutputMappingOnly(unittest.TestCase):
         self.assertIn('if (OM_0_1) out.m_46_at1 = r.m_46;', v)
         self.assertNotIn('constant int FX_0', v)
 
-    def test_compiles_on_both_platforms(self):
+    def test_compiles_on_macos(self):
         v, _ = dmsh_fetch.fold(FS_OM, [], om_only_ok=True)
         with tempfile.TemporaryDirectory() as d:
-            for sdk in ('macosx', 'iphoneos'):
+            for sdk in ('macosx',):
                 with self.subTest(sdk=sdk):
                     try: compile_lib(v, pathlib.Path(d), 'om_' + sdk, sdk)
                     except subprocess.CalledProcessError as e: self.fail(e.stderr)
@@ -385,7 +385,7 @@ class OtherEntryPoints(unittest.TestCase):
                 v, meta = dmsh_fetch.fold(u, BINDINGS)
                 self.assertIsNotNone(v, meta)
                 with tempfile.TemporaryDirectory() as d:
-                    for sdk in ('macosx', 'iphoneos'):
+                    for sdk in ('macosx',):
                         try: tile_library(v, pathlib.Path(d), name + sdk, set(info['alpha'] + info['logic']), sdk)
                         except subprocess.CalledProcessError as e: self.fail(e.stderr)
 

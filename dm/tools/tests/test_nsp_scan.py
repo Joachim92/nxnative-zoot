@@ -11,8 +11,8 @@ import unittest
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
-spec = importlib.util.spec_from_file_location('build_ipa_from_nsp', REPO / 'scripts/build_ipa_from_nsp.py')
-if spec is None or spec.loader is None: raise ImportError('scripts/build_ipa_from_nsp.py')
+spec = importlib.util.spec_from_file_location('build_ipa_from_nup', REPO / 'scripts/build_ipa_from_nup.py')
+if spec is None or spec.loader is None: raise ImportError('scripts/build_ipa_from_nup.py')
 nsp = importlib.util.module_from_spec(spec); spec.loader.exec_module(nsp)
 
 APP = 0x010020D01AD24000
@@ -98,7 +98,7 @@ class Scan(unittest.TestCase):
         (self.tmp / '._Game.NSP').write_bytes(b'\0\x05\x16\x07')   # an AppleDouble file is not a package
         self.assertEqual(nsp.nup_file(self.tmp), nup)
         pfs0(self.tmp / 'Game.NSP', ['x.nca'])
-        self.assertIsNone(nsp.nup_file(self.tmp))   # a package in capitals counts as a package, so no NUP is looked for
+        self.assertEqual(nsp.nup_file(self.tmp), nup)   # NSP files do not affect NUP selection
 
     def test_dump_with_a_package_in_capitals_beside_it(self):
         (self.tmp / 'base/exefs').mkdir(parents=True); (self.tmp / 'base/romfs').mkdir(); (self.tmp / 'base/exefs/main.npdm').write_bytes(b'x')

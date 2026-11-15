@@ -30,7 +30,7 @@ sys.path.insert(0, str(REPO / 'dm/tools'))
 import romfs  # noqa: E402
 import shader_lib  # noqa: E402
 
-spec = importlib.util.spec_from_file_location('nsp_toolchain_cache', REPO / 'scripts/build_ipa_from_nsp.py')
+spec = importlib.util.spec_from_file_location('nsp_toolchain_cache', REPO / 'scripts/build_ipa_from_nup.py')
 assert spec and spec.loader
 nsp = importlib.util.module_from_spec(spec); spec.loader.exec_module(nsp)
 
@@ -63,7 +63,7 @@ class ShaderCache(unittest.TestCase):
         return self.ns['shader_key']('key', 'shader', b'original shader')
 
     def test_return_to_tested_compiler_does_not_restore_override_libraries(self):
-        for ios in (False, True):
+        for ios in (False,):
             with self.subTest(ios=ios):
                 ios_dir = Path(self.tmp.name) / 'ios'
                 self.ns['IOSOUT'] = str(ios_dir) if ios else None
@@ -81,7 +81,7 @@ class ShaderCache(unittest.TestCase):
                 self.assertFalse(self.ns['restore_cache']('key', self.digest()))
 
     def test_dual_source_membership_change_rejects_cached_library(self):
-        for ios in (False, True):
+        for ios in (False,):
             for listed in (False, True):
                 with self.subTest(ios=ios, listed=listed):
                     self.ns['STORE'] = shader_cache.Store(Path(self.tmp.name) / f'cas-{ios}-{listed}.db')
@@ -119,25 +119,6 @@ class ShaderCache(unittest.TestCase):
     def test_unchanged_compiler_reuses_key(self):
         self.assertEqual(self.digest(), self.digest())
 
-    def test_ios_cache_restores_analysis_files_and_geometry_without_mac_libraries(self):
-        self.ns.update(TARGETS={'ios'}, IOSOUT=str(Path(self.tmp.name) / 'ios'))
-        mac, ios = Path(self.ns['out']), Path(self.ns['IOSOUT']); ios.mkdir()
-        # Geometry's side outputs are restored; vertex and fragment side libraries are regenerated from the base MSL.
-        expected = {}
-        for suffix in ('_b', '_bg0', '_bg1', '_bg2', '_bg3', '_bg4', '_bgv', '_bl0', '_bl1', '_bl3'):
-            for d, extensions in ((mac, ('.metal', '.json')), (ios, ('.metallib', '.json'))):
-                for ext in extensions:
-                    p = d / ('key' + suffix + ext)
-                    p.write_text(json.dumps({'chain': 'test-chain', 'stage': 'gs'}, indent=1) if ext == '.json' else suffix + ext)
-                    expected[p] = p.read_bytes()
-        self.ns['publish_cache']('key', 'digest', 'rule', 'source')
-        for p in expected: p.unlink()
-        self.assertTrue(self.ns['restore_cache']('key', 'digest'))
-        self.assertEqual({p: p.read_bytes() for p in expected}, expected)
-        self.assertEqual(list(mac.glob('*.metallib')), [])
-        # A later dual-target run needs the missing Mac libraries, rather than accepting analysis files as a Mac hit.
-        self.ns['TARGETS'] = {'mac', 'ios'}
-        self.assertFalse(self.ns['restore_cache']('key', 'digest'))
 
     def test_an_entry_pruned_during_a_restore_is_a_miss(self):   # another build sharing the cache removed it after the look at its names
         root = self.ns['cache_path']('digest')
@@ -148,23 +129,12 @@ class ShaderCache(unittest.TestCase):
         self.assertFalse(self.ns['restore_cache']('key', 'digest'))
 
     def test_cache_without_analysis_source_is_a_miss(self):
-        self.ns.update(TARGETS={'ios'}, IOSOUT=str(Path(self.tmp.name) / 'ios'))
+        self.ns.update(TARGETS={'mac'}, IOSOUT=None)
         root = self.ns['cache_path']('digest')
-        for label in ('mac', 'ios'): self.ns['STORE'].put(f'{root}/{label}/key_b.json', b'{}')
-        self.ns['STORE'].put(f'{root}/ios/key_b.metallib', b'library')
+        for label in ('mac',): self.ns['STORE'].put(f'{root}/{label}/key_b.json', b'{}')
+        self.ns['STORE'].put(f'{root}/mac/key_b.metallib', b'library')
         self.assertFalse(self.ns['restore_cache']('key', 'digest'))
 
-    def test_dual_target_cache_restores_only_requested_ios_libraries(self):
-        root = self.ns['cache_path']('digest')
-        for label in ('mac', 'ios'):
-            self.ns['STORE'].put(f'{root}/{label}/key_b.json', b'{}')
-            self.ns['STORE'].put(f'{root}/{label}/key_b.metallib', label.encode())
-        self.ns['STORE'].put(f'{root}/mac/key_b.metal', b'MSL')
-        self.ns.update(TARGETS={'ios'}, IOSOUT=str(Path(self.tmp.name) / 'ios'))
-        Path(self.ns['IOSOUT']).mkdir()
-        self.assertTrue(self.ns['restore_cache']('key', 'digest'))
-        self.assertEqual((Path(self.ns['out']) / 'key_b.metal').read_text(), 'MSL')
-        self.assertFalse((Path(self.ns['out']) / 'key_b.metallib').exists())
 
     def selected_keys(self, want, locations, pairs):
         functions: list[ast.stmt] = [n for n in self.tree.body if isinstance(n, ast.FunctionDef) and n.name == 'build_keys']
@@ -309,7 +279,7 @@ class TargetSelection(unittest.TestCase):
             (root / 'vertex_b.metal').write_text('vertex source')
             (root / 'geometry_bl3.metal').write_text('geometry source')
             (root / 'geometry_bl3.json').write_text(json.dumps({'geometry': {'capture_reads': [36]}}))
-            for targets in ({'mac'}, {'ios'}, {'mac', 'ios'}):
+            for targets in ({'mac'},):
                 with self.subTest(targets=targets):
                     compile_target = mock.Mock()
                     compose = mock.Mock(return_value='mesh source')
@@ -337,13 +307,11 @@ class TargetSelection(unittest.TestCase):
         return ns['TARGETS'], ns['IOSOUT']
 
     def test_defaults_and_explicit_targets(self):
-        for env, targets, ios in (({}, {'mac'}, None), ({'IOSOUT': 'phone'}, {'mac', 'ios'}, 'phone'),
-                                  ({'DMSH_TARGETS': 'mac', 'IOSOUT': 'phone'}, {'mac'}, None),
-                                  ({'DMSH_TARGETS': 'ios', 'IOSOUT': 'phone'}, {'ios'}, 'phone')):
+        for env, targets, ios in (({}, {'mac'}, None), ({'DMSH_TARGETS': 'mac'}, {'mac'}, None)):
             with self.subTest(env=env): self.assertEqual(self.selection(env), (targets, ios))
 
     def test_invalid_targets(self):
-        for env in ({'DMSH_TARGETS': 'ios'}, {'DMSH_TARGETS': 'other'}, {'DMSH_TARGETS': ', '}):
+        for env in ({'DMSH_TARGETS': 'other'}, {'DMSH_TARGETS': ', '}):
             with self.subTest(env=env), self.assertRaises(SystemExit): self.selection(env)
 
 

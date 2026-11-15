@@ -64,9 +64,6 @@ pyright	dm/gfx/tools/vk_shaders.py	reportArgumentType	1	Argument of type "list[s
 pyright	dm/gfx/tools/vk_shaders.py	reportCallIssue	1	No overloads for "join" match the provided arguments
 pyright	dm/gfx/tools/vk_shaders.py	reportOptionalMemberAccess	2	"group" is not a known attribute of "None"
 pyright	dm/gfx/tools/vk_shaders.py	reportOptionalMemberAccess	2	"start" is not a known attribute of "None"
-pyright	dm/ios/tools/pack_ipa.py	reportCallIssue	1	Expected 4 positional arguments
-pyright	dm/ios/tools/xcode_projects.py	reportArgumentType	1	Argument of type "Element[str] | None" cannot be assigned to parameter "parent" of type "Element[Any]" in function "SubElement" Type "Element[str] | None" is not assignable to type "Element[Any]" "None" is not assignable to "Element[Any]"
-pyright	dm/ios/tools/xcode_projects.py	reportOptionalMemberAccess	1	"findall" is not a known attribute of "None"
 pyright	dm/tools/check_thread_cuts.py	reportArgumentType	1	Argument of type "ModuleSpec | None" cannot be assigned to parameter "spec" of type "ModuleSpec" in function "module_from_spec" Type "ModuleSpec | None" is not assignable to type "ModuleSpec" "None" is not assignable to "ModuleSpec"
 pyright	dm/tools/check_thread_cuts.py	reportMissingImports	1	Import "unicorn" could not be resolved
 pyright	dm/tools/check_thread_cuts.py	reportMissingImports	1	Import "unicorn.arm64_const" could not be resolved
@@ -189,11 +186,11 @@ pyright	scripts/bench.py	reportArgumentType	1	Argument of type "Unknown | None" 
 pyright	scripts/bench.py	reportArgumentType	1	Argument of type "float" cannot be assigned to parameter "value" of type "int" in function "__setitem__" "float" is not assignable to "int"
 pyright	scripts/bench.py	reportCallIssue	1	No overloads for "round" match the provided arguments
 pyright	scripts/bench.py	reportOptionalMemberAccess	1	"group" is not a known attribute of "None"
-pyright	scripts/build_ipa_from_nsp.py	reportArgumentType	1	Argument of type "str | ((n: Unknown) -> (Unknown | None))" cannot be assigned to parameter "func" of type "(_T1@__new__) -> _S@map" in function "__new__" Type "str | ((n: Unknown) -> (Unknown | None))" is not assignable to type "(Unknown) -> _S@map" Type "str" is not assignable to type "(Unknown) -> _S@map"
-pyright	scripts/build_ipa_from_nsp.py	reportArgumentType	1	Argument of type "str | ((n: Unknown) -> (Unknown | None))" cannot be assigned to parameter "func" of type "(_T1@__new__) -> _S@map" in function "__new__" Type "str | ((n: Unknown) -> (Unknown | None))" is not assignable to type "(_T1@__new__) -> _S@map" Type "str" is not assignable to type "(_T1@__new__) -> _S@map"
-pyright	scripts/build_ipa_from_nsp.py	reportCallIssue	1	Argument expression after ** must be a mapping with a "str" key type
-pyright	scripts/build_ipa_from_nsp.py	reportCallIssue	1	No overloads for "__init__" match the provided arguments Argument types: (Unknown, str, str, str, str, **dict[str | ((n: Unknown) -> (Unknown | None)), str])
-pyright	scripts/build_ipa_from_nsp.py	reportOptionalOperand	1	Operator "-" not supported for "None"
+pyright	scripts/build_ipa_from_nup.py	reportArgumentType	1	Argument of type "str | ((n: Unknown) -> (Unknown | None))" cannot be assigned to parameter "func" of type "(_T1@__new__) -> _S@map" in function "__new__" Type "str | ((n: Unknown) -> (Unknown | None))" is not assignable to type "(Unknown) -> _S@map" Type "str" is not assignable to type "(Unknown) -> _S@map"
+pyright	scripts/build_ipa_from_nup.py	reportArgumentType	1	Argument of type "str | ((n: Unknown) -> (Unknown | None))" cannot be assigned to parameter "func" of type "(_T1@__new__) -> _S@map" in function "__new__" Type "str | ((n: Unknown) -> (Unknown | None))" is not assignable to type "(_T1@__new__) -> _S@map" Type "str" is not assignable to type "(_T1@__new__) -> _S@map"
+pyright	scripts/build_ipa_from_nup.py	reportCallIssue	1	Argument expression after ** must be a mapping with a "str" key type
+pyright	scripts/build_ipa_from_nup.py	reportCallIssue	1	No overloads for "__init__" match the provided arguments Argument types: (Unknown, str, str, str, str, **dict[str | ((n: Unknown) -> (Unknown | None)), str])
+pyright	scripts/build_ipa_from_nup.py	reportOptionalOperand	1	Operator "-" not supported for "None"
 ruff	dm/gfx/tools/shader_split.py	B006	1	Do not use mutable data structures for argument defaults
 ruff	dm/gfx/tools/shader_split.py	B023	1	Function definition does not bind loop variable `c`
 ruff	dm/gfx/tools/shader_split.py	B023	1	Function definition does not bind loop variable `order`
@@ -217,4 +214,4 @@ ruff	dm/tools/tests/test_nsp_incremental.py	B023	1	Function definition does not 
 ruff	dm/tools/tests/test_nsp_nsz.py	F401	1	`sys` imported but unused
 ruff	dm/tools/tests/test_spin_waits.py	F401	1	`sys` imported but unused
 ruff	scripts/bench.py	B023	1	Function definition does not bind loop variable `ok`
-ruff	scripts/build_ipa_from_nsp.py	B020	1	Loop control variable `note` overrides iterable it iterates
+ruff	scripts/build_ipa_from_nup.py	B020	1	Loop control variable `note` overrides iterable it iterates

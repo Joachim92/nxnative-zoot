@@ -50,7 +50,7 @@ body:
       options:
         - Mac, the host from a terminal (--platform mac)
         - Mac app (--platform mac-app)
-        - iPhone or iPad, unsigned IPA from build_ipa_from_nsp.py
+        - iPhone or iPad, unsigned IPA from build_ipa_from_nup.py
         - iPhone or iPad, built and run with Xcode
         - Built by hand (make, dmsh_build.py, build_ipa.sh)
         - The NSP script failed before anything ran

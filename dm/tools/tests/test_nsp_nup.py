@@ -1,4 +1,4 @@
-"""NSP script with a NUP container (scripts/pack_nup.py): the container is read and checked, its versions and DLC packed into what the script's later steps read, its control data saved,
+"""NUP build script (scripts/pack_nup.py): the container is read and checked, its versions and DLC packed into what the script's later steps read, its control data saved,
 and the script asks for no keys. The NUPs are written here (SPEC v1, https://github.com/a55uka/nup). The run stops at the prerequisite check; no game files, keys or Xcode needed."""
 import hashlib
 import importlib.util
@@ -16,8 +16,8 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / 'dm/tools'))
 import nacp
 import romfs_image
-spec = importlib.util.spec_from_file_location('build_ipa_from_nsp', REPO / 'scripts/build_ipa_from_nsp.py')
-if spec is None or spec.loader is None: raise ImportError('scripts/build_ipa_from_nsp.py')
+spec = importlib.util.spec_from_file_location('build_ipa_from_nup', REPO / 'scripts/build_ipa_from_nup.py')
+if spec is None or spec.loader is None: raise ImportError('scripts/build_ipa_from_nup.py')
 nsp = importlib.util.module_from_spec(spec); spec.loader.exec_module(nsp)
 pack_nup = nsp.pack_nup
 zstd = pack_nup.zstd
@@ -111,6 +111,9 @@ META = tlv([(T_NAME, b'TG'), (pack_nup.T_NACP, control_nacp('Test Game', 'テス
 
 
 @unittest.skipIf(zstd is None, 'no zstd module')
+class Stop(Exception): pass
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         td = tempfile.TemporaryDirectory(); self.addCleanup(td.cleanup)
@@ -196,7 +199,42 @@ class Read(Base):
         self.assertEqual(nsp.nup_file(self.dir), self.path)
         self.assertEqual(nsp.nup_file(self.path), self.path)
         (self.dir / 'game.nsp').write_bytes(b'x')
-        self.assertIsNone(nsp.nup_file(self.dir))   # the packages win, as over a dump's layout
+        self.assertEqual(nsp.nup_file(self.dir), self.path)   # unrelated NSPs do not affect NUP selection
+
+
+class InputContract(Base):
+    def test_rejects_other_formats_and_missing_inputs(self):
+        for suffix in ('.nsp', '.xci', '.nsz', '.xcz'):
+            path = self.dir / ('game' + suffix); path.write_bytes(b'PFS0')
+            with self.subTest(suffix=suffix), self.assertRaisesRegex(nsp.BuildError, 'not a NUP file'):
+                nsp.nup_file(path)
+        with self.assertRaisesRegex(nsp.BuildError, 'no such NUP'):
+            nsp.nup_file(self.dir / 'missing.nup')
+        empty = self.dir / 'empty'; empty.mkdir()
+        with self.assertRaisesRegex(nsp.BuildError, 'no .nup file'):
+            nsp.nup_file(empty)
+
+    def test_ambiguous_and_invalid_nups_fail(self):
+        other = self.dir / 'other.nup'; other.write_bytes(self.path.read_bytes())
+        with self.assertRaisesRegex(nsp.BuildError, 'more than one NUP'):
+            nsp.nup_file(self.dir)
+        other.unlink(); self.path.write_bytes(b'not a NUP')
+        with self.assertRaisesRegex(nsp.BuildError, 'not a NUP file'):
+            nsp.nup_file(self.dir)
+
+    def test_accepts_uppercase_extension(self):
+        upper = self.path.with_suffix('.NUP'); self.path.rename(upper)
+        self.assertEqual(nsp.nup_file(self.dir), upper)
+
+    def test_setting_and_cli_select_nup_without_keys_or_extractor(self):
+        for argv, setting in (([], str(self.path)), ([str(self.path)], '/missing.nup'), ([str(self.dir)], '')):
+            with self.subTest(argv=argv), mock.patch.object(nsp, 'NUP_PATH', setting), \
+                 mock.patch.object(nsp, 'apple_silicon', return_value=True), mock.patch.object(nsp, 'find_repo', return_value=REPO), \
+                 mock.patch.object(nsp, 'ask', side_effect=AssertionError('asked for keys')), \
+                 mock.patch.object(nsp, 'package_reader', side_effect=AssertionError('read NSP')), \
+                 mock.patch.object(nsp, 'scan_nup', side_effect=Stop) as scan:
+                with self.assertRaises(Stop): nsp.main(nsp.parse_args(argv))
+                self.assertEqual(scan.call_args.args[0], self.path)
 
 
 class Head(Base):
@@ -237,7 +275,7 @@ class Survey(Base):
         seen = {}
         def survey(nsp_dir, app, fam, keys, repo, py, env):
             seen.update(app=app, nup=fam['nup'], base=fam['base']); raise Stop()
-        with mock.patch.object(nsp, 'find_repo', return_value=REPO), mock.patch.object(nsp, 'WORK_DIR', ''), mock.patch.object(nsp, 'PROD_KEYS', ''), \
+        with mock.patch.object(nsp, 'apple_silicon', return_value=True), mock.patch.object(nsp, 'find_repo', return_value=REPO), mock.patch.object(nsp, 'WORK_DIR', ''), \
              mock.patch.object(nsp, 'survey', side_effect=survey), mock.patch.object(nsp, 'check_capstone'), \
              mock.patch.object(nsp, 'say'), mock.patch.object(nsp, 'find_nx_extract', side_effect=AssertionError('built nx_extract')), \
              mock.patch.object(nsp, 'ask', side_effect=AssertionError('asked for something')), mock.patch.object(nsp, 'package_reader', side_effect=AssertionError('read a package')):
@@ -471,7 +509,7 @@ class Pack(Base):
         self.assertFalse((u / 'control.nacp').exists())
         control = nsp.languages_control(u, b)
         self.assertEqual(nacp.languages(control), ['en-US', 'ja'])
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(settings.game, 'load', return_value=settings.game.all_games()[0]):
             (Path(tmp) / 'main.fixups.tsv').write_text('')
             row = lambda path: [s for s in settings.build(f'{TID:016X}', tmp, str(path))['settings'] if s['env'] == 'DM_LANG']
             self.assertEqual(row(control)[0]['options'], [['en-US', 'American English'], ['ja', 'Japanese']])
@@ -480,21 +518,6 @@ class Pack(Base):
         nac = bytearray(nac); struct.pack_into('<I', nac, 0x302C, 0b11); (u / 'control.nacp').write_bytes(nac)
         self.assertEqual(nsp.languages_control(u, b), u / 'control.nacp')
 
-    def test_ipa_settings_read_the_picked_file_and_the_version_the_packed_one(self):   # build_ipa.sh's own lines: CONTROL is the NSP script's languages_control
-        self.assertIn('CONTROL=str(control)', (REPO / 'scripts/build_ipa_from_nsp.py').read_text(encoding='utf-8'))
-        script = (REPO / 'dm/ios/tools/build_ipa.sh').read_text(encoding='utf-8')
-        lines = script[script.index('VNACP=$(dirname "$ROMFS")'):]
-        lines = lines[:lines.index('\n', lines.index('VNACP=${CONTROL:-$VNACP}'))]
-        self.assertIn('[ "$PN" != 0 ] || VNACP=${CONTROL:-$VNACP}', script)   # a game of several programs: its first program's list
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp); (tmp / 'u').mkdir(); (tmp / 'b').mkdir()
-            (tmp / 'u/control.nacp').write_bytes(control_nacp('Test Game', 'テス', '1.2.3')); (tmp / 'b/control.nacp').write_bytes(control_nacp('Test Game', 'テス', '1.0.0'))
-            def after(**env):
-                out = subprocess.run(['bash', '-c', f't() {{ :; }}\n{lines}\necho "$VNACP|$DM_APP_VERSION"'], capture_output=True, text=True, check=True,
-                                     env={'PATH': os.environ['PATH'], 'DM': str(REPO / 'dm'), 'W': str(tmp / 'w'), 'ROMFS': str(tmp / 'u/RomFS.img'), **env})
-                return out.stdout.strip()
-            self.assertEqual(after(CONTROL=str(tmp / 'b/control.nacp')), f'{tmp}/b/control.nacp|1.2.3')
-            self.assertEqual(after(), f'{tmp}/u/control.nacp|1.2.3')   # by hand, without the NSP script
 
     def test_name_label_without_nacp_writes_none(self):   # the script then takes the profile's name, as for a dump
         write_nup(self.path, [(0, TID, 0, version(), tlv([(T_NAME, b'TG'), (pack_nup.T_ICON, b'\xff\xd8 icon')]))])
@@ -535,7 +558,6 @@ class Pack(Base):
         self.assertEqual((aoc / '1.img').read_bytes(), b'from the NSP')
 
 
-class Stop(Exception): pass
 
 
 class StandaloneCLI(Base):
@@ -557,16 +579,25 @@ class StandaloneCLI(Base):
 
 
 class Main(Base):
+    def setUp(self):
+        super().setUp()
+        # Main tests stop before compilation and need only version selection, independent of installed game profiles.
+        import game
+        folder = self.dir / 'registered' / f'{TID:016X}'; folder.mkdir(parents=True)
+        (folder / 'game.tsv').write_text(f'title_id\t{TID:016X}\nname\tTest Game\nipa\tTest.ipa\nshader_versions\tv0\nbuild\tv0\t1.0\nbuild\tv327680\t1.1\nbuild\tv{VER}\t1.2\n')
+        profile = game.Game(folder)
+        patch = mock.patch.object(game, 'by_title', return_value=profile); patch.start(); self.addCleanup(patch.stop)
+
     def run_main(self, target, *, extract=False, package=None):
         seen, said = {}, []
         def stop(env, *a):
             seen.update(env)
             if not extract: raise Stop()
-        with mock.patch.object(nsp, 'find_repo', return_value=REPO), mock.patch.object(nsp, 'WORK_DIR', ''), mock.patch.object(nsp, 'PROD_KEYS', ''), \
+        with mock.patch.object(nsp, 'apple_silicon', return_value=True), mock.patch.object(nsp, 'find_repo', return_value=REPO), mock.patch.object(nsp, 'WORK_DIR', ''), \
              mock.patch.object(nsp, 'check_prereqs', side_effect=stop), mock.patch.object(nsp, 'say', side_effect=said.append), \
              mock.patch.object(nsp, 'check_versions_aarch64', side_effect=Stop), \
              mock.patch.object(nsp, 'ask', side_effect=AssertionError('asked for something')), mock.patch.object(nsp, 'package_reader', side_effect=AssertionError('read a package')):
-            with self.assertRaises(Stop): nsp.main(nsp.parse_args([str(target)] + (['--package', package] if package else [])))
+            with self.assertRaises(Stop): nsp.main(nsp.parse_args([str(target), '--platform', 'mac'] + (['--package', package] if package else [])))
         return Path(seen['DM_ROOT']), said
 
     def test_needs_no_keys_and_builds_beside_the_nup(self):
@@ -606,8 +637,8 @@ class Main(Base):
                                          ([(0, TID, 0, exefs_only, b''), (1, TID, VER, version(), b'')], 0, 'v0')):   # a base with code and no RomFS
             with self.subTest(flags=flags, package=package):
                 write_nup(self.path, packages, update_flags=flags)
-                argv = [str(self.path)] + (['--package', package] if package else [])
-                with mock.patch.object(nsp, 'find_repo', return_value=REPO), mock.patch.object(nsp, 'WORK_DIR', ''), mock.patch.object(nsp, 'PROD_KEYS', ''), \
+                argv = [str(self.path), '--platform', 'mac'] + (['--package', package] if package else [])
+                with mock.patch.object(nsp, 'apple_silicon', return_value=True), mock.patch.object(nsp, 'find_repo', return_value=REPO), mock.patch.object(nsp, 'WORK_DIR', ''), \
                      mock.patch.object(nsp, 'check_prereqs'), mock.patch.object(nsp, 'say'), mock.patch.object(nsp.PROG, 'say') as red:
                     self.assertEqual(nsp.cli(argv), 1)
                 self.assertRegex(red.call_args.args[0], r'^\[RED\] .*no romfs/')
