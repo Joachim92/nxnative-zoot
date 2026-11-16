@@ -5231,10 +5231,9 @@ def build_shaders(
     if n == 0:
         raise BuildError(f"no {what} shader libraries in {libs}")
     say(f"{n} {what} shader libraries ({libs})")
-    if keep_mac:
-        say(
-            f"{sum(1 for _ in shader_lib.view(sh / 'cache' / f'b-{chain}').glob('*_b.metallib'))} Mac shader libraries kept for the Mac run command ({sh / 'cache' / f'b-{chain}'})"
-        )
+    say(
+        f"{sum(1 for _ in shader_lib.view(sh / 'cache' / f'b-{chain}').glob('*_b.metallib'))} Mac shader libraries kept for the Mac run command ({sh / 'cache' / f'b-{chain}'})"
+    )
     t = log.read_text(errors="replace")
     if own := re.search(r"^note: (built with this Mac\'s compilers.*)$", t, re.M):
         say(own.group(1))
