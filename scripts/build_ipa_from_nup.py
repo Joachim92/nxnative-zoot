@@ -65,7 +65,9 @@ OUT_IPA = ""  # output IPA (empty = <the profile's ipa> in the NUP folder); with
 APP_NAME = (
     ""  # app name on the home screen (empty = the game name in the NUP control data)
 )
-BUNDLE_ID = ""  # the app's bundle ID (empty = org.nxnative.<base game title ID in lowercase>)
+BUNDLE_ID = (
+    ""  # the app's bundle ID (empty = org.nxnative.<base game title ID in lowercase>)
+)
 ICON = ""  # the app icon, a JPEG or PNG of any size (empty = the game's icon from its control data; a NUP may have none)
 FALLBACK_ICON = ""  # the app icon only when ICON is empty and the game has none of its own (a NUP without one); empty = such an app's icon is blank
 ROMFS = "bundle"  # 'bundle' = the game files go into the IPA (or the Xcode app), as always; 'separate' = they stay out (DM_COPY_ROMFS=NO): the IPA is small, and its rebuilds do not pack or send the RomFS again.
@@ -3693,12 +3695,14 @@ CAPTURE_SECS = 120  # the longest run-time shader capture: Super Mario Galaxy cr
 # Run-time shader captures, by graphics API: the host's switch, the profile's table of the keys a capture must hold, and a capture file's name → its key (None: not a whole file;
 # the host writes each under a temporary name and renames it). Vulkan: <16 hex>.spv (dm/gfx/vk/hle_vk.m); GL: <16 hex>.vert / .frag (dm/gfx/gl/hle_gl.m sh_capture)
 
+
 class CaptureSpec(TypedDict):
     name: str
     env: str
     table: str
     what: str
     key: Callable[[str], str | None]
+
 
 CAPTURES: dict[str, CaptureSpec] = {
     "vk": CaptureSpec(
@@ -5148,26 +5152,11 @@ def build_shaders(
         rmtree(
             out
         )  # what a run leaves is what it built; its keys are in partial-keys.txt
-    # The Metal work follows from what the build produces: an iPhone build needs only the iOS libraries (the macOS
-    # metallibs are about half of the compile and never enter the IPA), a Mac build only the Mac's, and a build that
-    # wants both compiles both. The Mac sources and reflection are written either way (c1_full / cb_extent come from them).
-    # An iPhone build of a folder that holds this chain's Mac libraries (a --platform mac build, whose run command takes
-    # them from there) builds them again too: a full dmsh_build.py run removes every output of the folder first, so that
-    # a stale key keeps no old library, and restores only the targets it builds. The Metal compile cache gives back every
-    # library whose MSL was compiled before.
-    keep_mac = not mac and shader_lib.has_library(sh / "cache" / f"b-{chain}")
-    benv = dict(
-        env,
-        XLATE=str(xlate),
-        IOSOUT=str(ios),
-        DMSH_TARGETS="mac" if mac else "mac,ios" if keep_mac else "ios",
-    )
+    benv = dict(env, XLATE=str(xlate), DMSH_TARGETS="mac")
+    benv.pop("IOSOUT", None)
+    benv.pop("DMSH_IOS_PULL", None)
     if ALLOW_OTHER_METAL:
         benv["DM_ALLOW_OTHER_METAL"] = "1"
-    if mac:
-        del benv["IOSOUT"]  # dmsh_build.py builds the iOS libraries only with IOSOUT
-    elif pull is False:
-        benv["DMSH_IOS_PULL"] = "0"  # nothing in this app reads them
     if seen:
         benv["DMSH_CAS"] = str(
             sh / "cache"
@@ -6601,9 +6590,7 @@ def main(args=None):
     repo = find_repo(here)
     platform = args.platform or PLATFORM
     if platform not in ("mac", "mac-app"):
-        raise BuildError(
-            f"PLATFORM / --platform must be mac or mac-app: {platform}"
-        )
+        raise BuildError(f"PLATFORM / --platform must be mac or mac-app: {platform}")
     mac = (
         platform in ("mac", "mac-app")
     )  # the Mac's shaders and host only: no iOS shaders, Xcode project or IPA (mac_run prints the command; mac-app packs a Mac app, mac_app)
@@ -6957,11 +6944,7 @@ def main(args=None):
         raise BuildError(
             f"no game name in the base extraction ({base / 'control.nacp'}; an older extraction did not save it: delete extract/ and run again, or give --app-name)"
         )
-    bundle_id = (
-        args.bundle_id
-        or BUNDLE_ID
-        or f"org.nxnative.{app:016x}"
-    )
+    bundle_id = args.bundle_id or BUNDLE_ID or f"org.nxnative.{app:016x}"
     # the app version is the packed game's display version: the update's control data when an update is packed (nx_extract saves it next to the RomFS), else the base game's
     app_version = nacp.version(game / "control.nacp") or nacp.version(
         base / "control.nacp"
