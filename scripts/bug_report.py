@@ -100,7 +100,7 @@ def read_text(path):
 
 def run_out(cmd, timeout=20):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=True)
     except (OSError, subprocess.SubprocessError):
         return ""
     return r.stdout.strip() if r.returncode == 0 else ""
@@ -110,16 +110,14 @@ def read_prefs(bundle_id):
     """the app's saved choices (launcher.* and dataFolder only) from its preferences domain; {} when it has none or defaults is missing"""
     try:
         r = subprocess.run(
-            ["defaults", "export", bundle_id, "-"], capture_output=True, timeout=20
+            ["defaults", "export", bundle_id, "-"], capture_output=True, timeout=20, check=True
         )
     except (OSError, subprocess.SubprocessError):
         return {}
     if r.returncode:
         return {}
-    try:
-        d = plistlib.loads(r.stdout)
-    except Exception:
-        return {}
+    d = plistlib.loads(r.stdout)
+
     return {
         k: v
         for k, v in sorted(d.items())
@@ -135,10 +133,7 @@ def resolve(target, base=None):
         return t
     p = Path(target).expanduser()
     if p.is_dir() and p.suffix == ".app":
-        try:
-            plist = plistlib.loads((p / "Contents/Info.plist").read_bytes())
-        except Exception:
-            return None
+        plist = plistlib.loads((p / "Contents/Info.plist").read_bytes())
         tid = str(plist.get("DMTitleID", "")).upper()
         if not re.fullmatch(r"[0-9A-F]{16}", tid):
             return None
@@ -308,10 +303,7 @@ def collect(target, ios_log=None, home=None, total_cap=TOTAL_CAP, file_cap=FILE_
     tid, app, build = target["title_id"], target["app"], target["build"]
     plist = {}
     if app:
-        try:
-            plist = plistlib.loads((app / "Contents/Info.plist").read_bytes())
-        except Exception:
-            b.notes.append("Info.plist: cannot be read")
+        plist = plistlib.loads((app / "Contents/Info.plist").read_bytes())
     bundle_id = plist.get("CFBundleIdentifier") or f"org.nxnative.{tid.lower()}"
     pname, builds = profile_info(tid, build)
     name = (
