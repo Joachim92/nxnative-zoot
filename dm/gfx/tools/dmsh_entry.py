@@ -22,7 +22,7 @@ def vs_writes(src, binds):
 def vs_discard(src):
     """Metal requires a void vertex entry when rasterization is disabled.
     Preserve all original side effects and early returns; omit only outputs."""
-    m = re.search(r"\bvertex\s+main0_out\s+main0\s*\((.*?)\)\s*\{", src, re.S)
+    m = re.search(r"\bvertex\s+main0_out\s+main0\s*\((.*?)\)\s*\{", src, re.DOTALL)
     if not m:
         raise ValueError("vertex shader has no main0 entry for rasterizer discard")
     return (
@@ -274,11 +274,11 @@ def fs_uint(src):
     each present by its constant. The host specializes it with the pipeline's integer targets (nvn_mtl.m uint_fn). Telling integer outputs from float bits in the code instead took four
     rules and still missed (Trails in the Sky 2nd Chapter: a uniform word, zeros, a register reused by two branches, a texel read as it is, each beside integer outputs into integer targets).
     → main0_u, to append to the source with its body shared, or None"""
-    m = re.search(r"^.*\bfragment\s+main0_out\s+main0\s*\(", src, re.M)
-    st = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.S)
+    m = re.search(r"^.*\bfragment\s+main0_out\s+main0\s*\(", src, re.MULTILINE)
+    st = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.DOTALL)
     if not m or not st:
         return None
-    mem = re.findall(r"^\s*(\w+)\s+(\w+)\s*(\[\[[^\]]*\]\])?;", st.group(1), re.M)
+    mem = re.findall(r"^\s*(\w+)\s+(\w+)\s*(\[\[[^\]]*\]\])?;", st.group(1), re.MULTILINE)
     cols = {nm: ty for ty, nm, at in mem if "color(" in at and ty.startswith("float")}
     # main0_u is right for any pixel shader; only those that look like integer writers get one (the library stays small, and a shader with none still names itself in the host's red
     # line): an output from integer bits, directly or through a float local that holds them (PRAGMATA's visibility shaders write float _439 = as_type<float>(int(gl_PrimitiveID)) into an
@@ -319,14 +319,14 @@ def fs_uint(src):
 
 def uint_entry(src):
     """main0_u for main0 of src, whatever main0 writes (fs_uint) → its text, to append to the source with its body shared, or None when main0 is not of a shape dmsh_side.entry knows"""
-    st = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.S)
+    st = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.DOTALL)
     try:
         e = dmsh_side.entry(src, "main0")
     except ValueError:
         e = None
     if not e or not st:
         return None
-    mem = re.findall(r"^\s*(\w+)\s+(\w+)\s*(\[\[[^\]]*\]\])?;", st.group(1), re.M)
+    mem = re.findall(r"^\s*(\w+)\s+(\w+)\s*(\[\[[^\]]*\]\])?;", st.group(1), re.MULTILINE)
     cols = {nm: ty for ty, nm, at in mem if "color(" in at and ty.startswith("float")}
     uty = lambda ty: "u" + ty.replace("float", "int")  # float4 → uint4, float → uint
     col = {
@@ -374,7 +374,7 @@ def fs_dual(src):
     output 1 as index 1 of colour 0; the host takes it for a pipeline whose target 0 blends with a SRC1 factor (nvn_mtl.m pso_desc). Not every such shader gets one: most write a
     second render target (5,474 of Arceus's 6,156 pixel shaders write exactly colours 0 and 1). It calls main0's body (dmsh_side.shared_body): a copy of the body was compiled again, and
     a readable-tile rewrite of its samples would not build there (dmsh_fetch.fold). → main0_d, to append to the source with its body shared (with its other entry points), or None"""
-    st = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.S)
+    st = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.DOTALL)
     if not st:
         return None
     try:
@@ -383,7 +383,7 @@ def fs_dual(src):
         e = None
     if not e:
         return None
-    mem = re.findall(r"^\s*(\w+)\s+(\w+)\s*(\[\[[^\]]*\]\])?;", st.group(1), re.M)
+    mem = re.findall(r"^\s*(\w+)\s+(\w+)\s*(\[\[[^\]]*\]\])?;", st.group(1), re.MULTILINE)
     if sorted(at for _, _, at in mem if "color(" in at) != [
         "[[color(0)]]",
         "[[color(1)]]",

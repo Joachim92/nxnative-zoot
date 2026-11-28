@@ -13,7 +13,7 @@ from pathlib import Path
 from dm.tools.tests.test_split_gzip import REPO, fz, ss
 
 sys.path.insert(0, str(REPO / "dm/gfx/tools"))
-import d3cpk  # noqa: E402
+import d3cpk
 
 CTL_LEN = 0x850  # 2.7.7's control sections
 

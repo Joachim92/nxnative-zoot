@@ -3,8 +3,6 @@ workgroup at its index in the whole grid, with barriers that order device memory
 compute shaders (spvUnsafeArray<uint, 12288>, 48 KB). When the Metal compiler is installed, the rewritten kernel is compiled too, and with Xcode it runs over 1,024 workgroups on this Mac's
 GPU, more than run at once: no workgroup may see another's data in its shared memory, as with the index modulo 512 they did."""
 
-import ast
-import re
 import shutil
 import subprocess
 import sys
@@ -15,7 +13,7 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
 import dmsh_abi as abi
-from dmsh_rewrite import tg_spill  # noqa: E402
+from dmsh_rewrite import tg_spill
 
 ARRAY = """template<typename T, size_t Num>
 struct spvUnsafeArray

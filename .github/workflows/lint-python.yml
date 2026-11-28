@@ -57,7 +57,7 @@ jobs:
         run: python -m pip install --group lint
       - name: Check import order
         id: imports
-        run: python -m ruff check --select I .
+        run: python -m ruff check .
       - name: Check formatting
         if: ${{ !cancelled() && (steps.imports.outcome == 'success' || steps.imports.outcome == 'failure') }}
         run: python -m ruff format --check .

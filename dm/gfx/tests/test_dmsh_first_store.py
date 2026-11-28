@@ -1,14 +1,12 @@
 """A store only a dispatch's first invocation makes (dmsh_rewrite.py first_store): recognised exactly, taken out of the shader for the host; anything else stays. The pattern is Splatoon Raiders' Hoian_Proc 029d9c3ec1fcb39f."""
 
-import ast
-import re
 import sys
 import unittest
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
-from dmsh_rewrite import first_store  # noqa: E402
+from dmsh_rewrite import first_store
 
 BODY = """    float _59 = as_type<float>(gl_WorkGroupID.x);
     float _61 = as_type<float>(gl_LocalInvocationID.x);

@@ -112,16 +112,16 @@ PRESENT = [
     ("frame_step_variable", re.compile(r"frame step variable")),
     ("present_interval_changes", re.compile(r"the game sets present interval")),
     ("display_link", re.compile(r"display link up to tick")),
-    ("present_snapshots", re.compile(r"present snapshot", re.I)),
-    ("metalfx", re.compile(r"MetalFX", re.I)),
+    ("present_snapshots", re.compile(r"present snapshot", re.IGNORECASE)),
+    ("metalfx", re.compile(r"MetalFX", re.IGNORECASE)),
     ("pipeline_prepare", re.compile(r"pipeline prepare: \d+ lines")),
     ("pipeline_prebuild", re.compile(r"pipeline prebuild")),
     ("hybrid_pipelines_off", re.compile(r"hybrid pipelines off")),
     ("pipeline_archive", re.compile(r"pipeline archive")),
-    ("render_scale", re.compile(r"render scale", re.I)),
+    ("render_scale", re.compile(r"render scale", re.IGNORECASE)),
     ("nro_modules", re.compile(r"\bNRO\b")),
     ("audio_out", re.compile(r"OpenAudioOut|audren")),
-    ("movie", re.compile(r"\bmovie\b|\bmm::|nvdec|VideoToolbox", re.I)),
+    ("movie", re.compile(r"\bmovie\b|\bmm::|nvdec|VideoToolbox", re.IGNORECASE)),
 ]
 
 
@@ -184,15 +184,15 @@ def read_manifest(path):
 
 DEF = re.compile(
     r"^(?:static\s+|inline\s+|__attribute__\(\([^)]*\)\)\s+)*[A-Za-z_][\w\s\*]*?\b([A-Za-z_]\w*)\s*\(([^;{}]|\n)*?\)\s*\{",
-    re.M,
+    re.MULTILINE,
 )
-NVN_DEF = re.compile(r"^NVN(?:_NOPROTO)?\((nvn\w+)\s*,", re.M)
+NVN_DEF = re.compile(r"^NVN(?:_NOPROTO)?\((nvn\w+)\s*,", re.MULTILINE)
 HLE_DEF = re.compile(
-    r'^HLE\(\s*"([^"]+)"\s*,\s*[^,]+,\s*(\w+)', re.M
+    r'^HLE\(\s*"([^"]+)"\s*,\s*[^,]+,\s*(\w+)', re.MULTILINE
 )  # HLE("symbol", ret, cname, ...) and HLE_FORCE("symbol", "why", ret, cname, ...) in dm/host/hle.h
 HLE_FORCE_DEF = re.compile(
     r'^HLE_FORCE(?:_DIRECT)?\(\s*"([^"]+)"\s*,\s*"(?:[^"\\]|\\.)*"\s*,\s*[^,]+,\s*(\w+)',
-    re.M,
+    re.MULTILINE,
 )
 CALL = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
 TABLE = re.compile(r'\{\s*"([^"]+)"\s*,\s*(?:\(void\s*\*\)\s*)?&?([A-Za-z_]\w*)\s*\}')
@@ -227,7 +227,7 @@ def functions(path, text=None):
         starts = [
             (m.group(1) or m.group(2), text.count("\n", 0, m.start()) + 1)
             for m in re.finditer(
-                r"^(?:async\s+)?def\s+(\w+)|^class\s+(\w+)", text, re.M
+                r"^(?:async\s+)?def\s+(\w+)|^class\s+(\w+)", text, re.MULTILINE
             )
         ]
     else:
@@ -379,7 +379,7 @@ def changed_functions(rng, root=REPO):
         )
         fns = functions(f, new.stdout) if new and new.returncode == 0 else []
         lines = set()  # every line a hunk adds or changes; a pure deletion (+c,0) is after line c, inside the function around it
-        for m in re.finditer(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", diff, re.M):
+        for m in re.finditer(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", diff, re.MULTILINE):
             c, n = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
             lines.update(range(c, c + n) if n else (max(c, 1),))
         if not fns:

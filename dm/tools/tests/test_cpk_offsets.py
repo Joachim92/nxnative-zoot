@@ -9,7 +9,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "dm/gfx/tools"))
-import cpk  # noqa: E402
+import cpk
 
 SIZE = {4: 4, 6: 8, 0xA: 4}  # u32, u64, string (an offset into the string pool)
 

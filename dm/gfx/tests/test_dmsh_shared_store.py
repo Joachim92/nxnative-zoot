@@ -3,9 +3,7 @@ dmsh_shared_store16_<id> as spirv-cross writes them, its refusals, the device fo
 neighbouring bytes and half-words into one array (every word as the stores leave it) and all of them storing one byte (one of their values, never a mix). With DMSH_TEST_XLATE (the
 translator), a task or mesh shader's index byte through the translator and the rewrite."""
 
-import ast
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -16,7 +14,7 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
 import dmsh_abi as abi  # tg_spill's slot and limits
-from dmsh_rewrite import shared_store_msl, tg_spill  # noqa: E402
+from dmsh_rewrite import shared_store_msl, tg_spill
 
 HEAD = """#include <metal_stdlib>
 #include <simd/simd.h>

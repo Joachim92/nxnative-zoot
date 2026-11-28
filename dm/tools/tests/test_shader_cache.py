@@ -489,11 +489,10 @@ class Writers(Base):
         self.assertEqual(len(self.store.names("t")), 1600)
 
     def test_a_batch_is_all_or_nothing(self):
-        with self.assertRaises(ZeroDivisionError):
-            with self.store.batch():
-                self.store.put("a", b"1")
-                self.store.put("b", b"2")
-                raise ZeroDivisionError
+        with self.assertRaises(ZeroDivisionError), self.store.batch():
+            self.store.put("a", b"1")
+            self.store.put("b", b"2")
+            raise ZeroDivisionError
         self.assertEqual(self.store.names(""), set())
         with self.store.batch():
             with self.store.batch():

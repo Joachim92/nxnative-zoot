@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -19,7 +19,7 @@ import triage_report as tr
 
 API = Path(__file__).resolve().parent / "triage_report_api.json"
 REPO = "seedds/nxnative"
-NOW = datetime(2026, 10, 31, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 31, 12, 0, tzinfo=UTC)
 A_C = "".join("line %d\n" % i for i in range(1, 13))
 VIOLET = "dm/games/01008F6008C5E000/game.tsv"
 ALLSTARS = "dm/games/010049900F546000/game.tsv"

@@ -93,7 +93,7 @@ def _params(rest):
 
 def _wl_mix(msl):
     """dm_wl_mix: main0_out at t between two endpoints' outputs (floating-point members, arrays element by element; flat and integer ones keep the first's), or None"""
-    m = re.search(r"\nstruct main0_out\n\{\n(.*?)\n\};", msl, re.S)
+    m = re.search(r"\nstruct main0_out\n\{\n(.*?)\n\};", msl, re.DOTALL)
     if not m:
         return None
     body = ""
@@ -182,7 +182,7 @@ def _drop_entries(msl, keep):
 
 
 def variant(msl) -> "tuple[str, dict] | tuple[None, str]":
-    m = re.search(r"\nstruct main0_in\n\{\n(.*?)\n\};", msl, re.S)
+    m = re.search(r"\nstruct main0_in\n\{\n(.*?)\n\};", msl, re.DOTALL)
     if not m:
         return (
             None,

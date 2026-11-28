@@ -17,7 +17,7 @@ import dmsh_alpha
 import dmsh_logic
 
 _ENTRY = re.compile(
-    r"^((?:\[\[[^\]]*\]\]\s*)?)fragment\s+(\w+)\s+(\w+)\s*\(", re.M
+    r"^((?:\[\[[^\]]*\]\]\s*)?)fragment\s+(\w+)\s+(\w+)\s*\(", re.MULTILINE
 )  # an attribute may come first on the line ([[ early_fragment_tests ]])
 
 

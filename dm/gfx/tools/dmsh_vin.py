@@ -12,7 +12,7 @@ SLOT0, SLOT_END = 16, 31  # Metal vertex attribute indices 16..30
 
 
 def variant(msl):
-    m = re.search(r"\nstruct main0_in\n\{\n(.*?)\n\};", msl, re.S)
+    m = re.search(r"\nstruct main0_in\n\{\n(.*?)\n\};", msl, re.DOTALL)
     if not m:
         return None, (
             "no main0_in struct" if "[[stage_in]]" in msl else "no integer input"

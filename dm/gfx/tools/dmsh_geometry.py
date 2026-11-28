@@ -70,7 +70,7 @@ def reader(src):
     lowered, n = store.subn(r"dm_gs_viewport_mask = as_type<uint>(\1);", src)
     if not n or builtin in lowered or "dm_gs_viewport_mask" in src:
         raise ValueError("geometry reader: unsupported viewport-mask expression")
-    output = re.search(r"struct main0_out\s*\{(.*?)\};", lowered, re.S)
+    output = re.search(r"struct main0_out\s*\{(.*?)\};", lowered, re.DOTALL)
     position = (
         re.search(r"\bfloat4 (\w+) \[\[position(?:, invariant)?\]\];", output[1])
         if output
@@ -103,7 +103,7 @@ def reader(src):
 
 def capture(src):
     """Append a rasterizer-discard vertex entry to the unmodified-depth source."""
-    m = re.search(r"\bvertex main0_out main0\((.*?)\)\s*\{", src, re.S)
+    m = re.search(r"\bvertex main0_out main0\((.*?)\)\s*\{", src, re.DOTALL)
     if not m:
         raise ValueError("geometry capture: missing main0 vertex entry")
     params = m.group(1)
@@ -154,7 +154,7 @@ def capture(src):
 
 def output_words(src):
     """The capture words a vertex shader writes: {word: expression over out} (the 144-word map above)."""
-    st = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.S)
+    st = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.DOTALL)
     if not st:
         raise ValueError("geometry capture: missing output struct")
     stores = []

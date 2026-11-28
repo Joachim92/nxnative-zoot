@@ -1,7 +1,5 @@
 """Discard entry points preserve vertex side effects and compile on both platforms."""
 
-import ast
-import re
 import shutil
 import subprocess
 import sys
@@ -10,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-import dmsh_entry  # noqa: E402
+import dmsh_entry
 
 scope = vars(dmsh_entry)
 

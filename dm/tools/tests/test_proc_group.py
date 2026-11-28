@@ -23,7 +23,7 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[3]
 TREE = Path(__file__).resolve().parent / "fixtures/proc_tree.py"
 sys.path.insert(0, str(REPO / "dm/tools"))
-import proc_group  # noqa: E402
+import proc_group
 
 
 def load(name, path):
@@ -136,7 +136,7 @@ class Run(Tree):
         try:
             r = nsp.run(self.cmd(*opts), self.log, on_line=on_line, **kw)
         except BaseException as e:
-            r = e  # noqa: BLE001 (each test checks which)
+            r = e
         return (
             r,
             time.monotonic() - t0,
@@ -354,7 +354,7 @@ class Heavy(Tree):
                     self.cmd(*opts, fifo=True), self.log, self.dir, None, self.a, "job"
                 )
             except BaseException as e:
-                r = e  # noqa: BLE001
+                r = e
         return r, ids[0] if ids else (-1, -1)
 
     def test_an_interrupt_while_paused_resumes_then_stops(

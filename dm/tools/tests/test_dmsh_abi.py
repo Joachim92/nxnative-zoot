@@ -14,7 +14,7 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "dm/gfx/tools"))
-import dmsh_abi as abi  # noqa: E402
+import dmsh_abi as abi
 
 # Literals of the ABI still written in each file (outside comments), counted as the ratchet below does: the value, or the kind string (repr). These stay for other reasons:
 # a json key spelled like a kind ('c1', 'geometry', 'tex', 'img' in the facts and reflection json), an NVN stage name ("geometry"), and 0x100
@@ -47,7 +47,7 @@ KINDS = {
 }  # the kind strings, likewise: not DMSH_KIND_UNKNOWN's "?", every log line's placeholder for a missing name (nvn_mtl.m has three)
 C_TOKEN = re.compile(
     r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|//[^\n]*|/\*.*?\*/|\b0[xX][0-9A-Fa-f]+\b',
-    re.S,
+    re.DOTALL,
 )
 
 

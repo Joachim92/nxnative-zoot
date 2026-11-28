@@ -17,7 +17,7 @@ from typing import Any
 REPO = Path(__file__).resolve().parents[3]
 TOOLS = REPO / "dm/gfx/tools"
 sys.path.insert(0, str(REPO / "dm/tools/fuzz"))
-import fuzz_shader_split as fz  # noqa: E402
+import fuzz_shader_split as fz
 
 
 def record(

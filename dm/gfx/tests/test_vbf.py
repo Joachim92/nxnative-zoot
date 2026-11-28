@@ -47,9 +47,8 @@ class Vbf(unittest.TestCase):
             with path.open("rb") as f:
                 self.assertEqual(vbf.read(f, entries[0]), payload)
             path.write_bytes(path.read_bytes()[:-2])
-            with path.open("rb") as f:
-                with self.assertRaises(ValueError):
-                    vbf.read(f, entries[0])
+            with path.open("rb") as f, self.assertRaises(ValueError):
+                vbf.read(f, entries[0])
 
     def test_lz4_blocks(self):
         """FFXII TZA compresses its blocks as raw LZ4; FFX/X-2's zlib blocks still read the same"""
@@ -79,9 +78,8 @@ class Vbf(unittest.TestCase):
             path.write_bytes(
                 header + c1 + b"\x00" + c2[1:]
             )  # a match before any output: no LZ4 block
-            with path.open("rb") as f:
-                with self.assertRaises(ValueError):
-                    vbf.read(f, entries[0])
+            with path.open("rb") as f, self.assertRaises(ValueError):
+                vbf.read(f, entries[0])
         self.assertEqual(vbf.block(zlib.compress(first), 65536, "z"), first)
         with self.assertRaises(ValueError):
             vbf.block(b"\x00" * 10, 100, "bad")

@@ -60,7 +60,7 @@ def rotations(img, text_end):
     """Offsets of the lock's rotation over the slots at +8, its count at +0x5c and its index at +0x60"""
     out = []
     for m in re.finditer(
-        rb"[\x00-\xff][\x60-\x63]\x00\xb9", img[:text_end], re.S
+        rb"[\x00-\xff][\x60-\x63]\x00\xb9", img[:text_end], re.DOTALL
     ):  # str w, [x, #0x60]
         a = m.start()
         if a % 4 or a < 32 or a + 12 > text_end:
@@ -117,7 +117,7 @@ def loads(img, text_end, var):
     got = None
     out = []
     for m in re.finditer(
-        rb"[\x00-\xff]{2}[\x08-\x0f]\x36", img[:text_end], re.S
+        rb"[\x00-\xff]{2}[\x08-\x0f]\x36", img[:text_end], re.DOTALL
     ):  # tbz w, #1
         a = m.start()
         if a % 4 or a + 20 > text_end:
@@ -152,9 +152,7 @@ def loads(img, text_end, var):
         if st & 0xFFC0001F != 0xB9000000 | rm:
             continue
         field, base = ((st >> 10) & 0xFFF) * 4, (st >> 5) & 31
-        if field == 0x5C and layout_holds(img, load):
-            out.append((load, rm))
-        elif field == 0 and layout_holds(img, load, base):
+        if field == 0x5C and layout_holds(img, load) or field == 0 and layout_holds(img, load, base):
             out.append((load, rm))
     return out
 

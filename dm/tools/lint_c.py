@@ -72,7 +72,7 @@ def linted(r):
 # ---------- compile database ----------
 def make_targets(d):
     # every t_* target of a test Makefile (the graphics and host tests), without the sanitizer variants (their sources are the plain tests')
-    ts = re.findall(r"^(t_[a-z0-9_]+):", (REPO / d / "Makefile").read_text(), re.M)
+    ts = re.findall(r"^(t_[a-z0-9_]+):", (REPO / d / "Makefile").read_text(), re.MULTILINE)
     return sorted({t for t in ts if not re.search(r"tsan|asan|sanitize", t)})
 
 
@@ -243,7 +243,7 @@ def parse_baseline(text):
 
 def baseline_llvm(text):
     # the LLVM version a baseline was made with (its header), or None
-    m = re.search(r"^#.*Made with LLVM (\d+\.\d+\.\d+)", text, re.M)
+    m = re.search(r"^#.*Made with LLVM (\d+\.\d+\.\d+)", text, re.MULTILINE)
     return m.group(1) if m else None
 
 
@@ -308,7 +308,7 @@ def git(*a):
 
 def llvm_pin(text):
     # LLVM_VERSION of lint-c.yml as a tuple, or None
-    m = re.search(r"^\s+LLVM_VERSION: (\d+)\.(\d+)\.(\d+)$", text, re.M)
+    m = re.search(r"^\s+LLVM_VERSION: (\d+)\.(\d+)\.(\d+)$", text, re.MULTILINE)
     return tuple(map(int, m.groups())) if m else None
 
 

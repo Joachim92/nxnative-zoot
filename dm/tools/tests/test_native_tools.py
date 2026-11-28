@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[3]
 XLATE = REPO / "dm/gfx/tools/dmsh_xlate_bin/dmsh_xlate"
 NX = REPO / "dm/tools/nx_extract_bin/nx_extract"
 sys.path.insert(0, str(REPO / "dm/gfx/tools"))
-import dmsh_chain  # noqa: E402
+import dmsh_chain
 
 
 def macho_archs(data):

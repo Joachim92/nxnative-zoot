@@ -12,8 +12,8 @@ from urllib.parse import unquote
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "dm/tools"))
-import docs_patches  # noqa: E402
-import docs_symptoms  # noqa: E402
+import docs_patches
+import docs_symptoms
 
 SKIP = ("third_party", "node_modules")
 AGENTS_WORDS, GUIDE_WORDS = 1500, 6000
@@ -70,7 +70,7 @@ def links(path):  # (line number, target) of every inline link outside code
         r"```.*?```",
         lambda m: "\n" * m.group(0).count("\n"),
         path.read_text(errors="replace"),
-        flags=re.S,
+        flags=re.DOTALL,
     )
     for n, line in enumerate(text.split("\n"), 1):
         line = re.sub(r"`[^`]*`", "", line)
@@ -83,7 +83,7 @@ class Links(unittest.TestCase):
         bad = []
         for p in md_files():
             for n, t in links(p):
-                if re.match(r"[a-z][a-z0-9+.-]*:", t, re.I):
+                if re.match(r"[a-z][a-z0-9+.-]*:", t, re.IGNORECASE):
                     continue  # http:, https:, mailto:
                 file, _, anchor = t.partition("#")
                 dest = (p.parent / unquote(file)).resolve() if file else p
@@ -108,7 +108,7 @@ class GameNotes(unittest.TestCase):
             re.findall(
                 r"^\| \[[^\]]+\]\(([0-9A-F]{16})/README\.md\) \| `([0-9A-F]{16})`",
                 (games / "README.md").read_text(),
-                re.M,
+                re.MULTILINE,
             )
         )
         self.assertTrue(profiles)
@@ -117,7 +117,7 @@ class GameNotes(unittest.TestCase):
                 (games / g / "README.md").is_file(),
                 f"dm/games/{g} has no README.md (its game note)",
             )
-            if re.search(r"^program_of\t", (games / g / "game.tsv").read_text(), re.M):
+            if re.search(r"^program_of\t", (games / g / "game.tsv").read_text(), re.MULTILINE):
                 continue  # a program of a game of several programs: packed with its first program, whose row it is
             self.assertIn(
                 (g, g),
@@ -169,7 +169,7 @@ class Length(unittest.TestCase):
         count = re.search(
             r"\b(\d+|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|one hundred)(?:-\w+)?)\s+(?:\w+\s+)?games\b",
             (REPO / "AGENTS.md").read_text(),
-            re.I,
+            re.IGNORECASE,
         )
         self.assertIsNone(
             count,

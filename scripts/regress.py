@@ -239,7 +239,7 @@ def record_validated(a, rep, tree, games):
     row = {
         "chain": v,
         "commit": tree.commit[:10] + ("+dirty" if tree.dirty else ""),
-        "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
+        "date": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d"),
         "machine": (hw.get("model") or "unknown").replace(" ", "_"),
         "macos": (hw.get("macos") or "unknown").replace(" ", "_"),
     }
@@ -1037,7 +1037,7 @@ def vk_manifest(msl, table, ok, log):
 
 # ---------------------------------------------------------------- the vertex / pixel interface of the archive's pipeline bases (GitHub issue #283)
 
-STRUCT = re.compile(r"struct\s+(\w+)\s*\{(.*?)\n\};", re.S)
+STRUCT = re.compile(r"struct\s+(\w+)\s*\{(.*?)\n\};", re.DOTALL)
 FIELD = re.compile(r"([\w:<>, ]+?)\s+(\w+)(?:\s*\[\d+\])?\s*\[\[([^\]]*)\]\]\s*;")
 
 
@@ -2726,11 +2726,11 @@ def replayer_for(tree, g, a):
 
 
 REPLAY_DIGEST = re.compile(
-    r"^replay (\d+): digest ([0-9a-f]{64}) (==|!=) live ([0-9a-f]{64})", re.M
+    r"^replay (\d+): digest ([0-9a-f]{64}) (==|!=) live ([0-9a-f]{64})", re.MULTILINE
 )
 REPLAY_PIXELS = re.compile(
     r"^replay (\d+): (\d+) pixels differ from the live frame \(largest byte difference (\d+), x (\d+)-(\d+) y (\d+)-(\d+)\)",
-    re.M,
+    re.MULTILINE,
 )
 
 
@@ -3325,8 +3325,8 @@ def report_md(rep):
         )
 
         def mv(k, sm=sm):
-            bv = med((r.get(k) for r in sm.get("baseline", [])))
-            cv = med((r.get(k) for r in sm.get("candidate", [])))
+            bv = med(r.get(k) for r in sm.get("baseline", []))
+            cv = med(r.get(k) for r in sm.get("candidate", []))
             if "candidate" in sm:
                 return f"{bv} → {cv}"
             return str(bv) if bv is not None else "–"

@@ -66,14 +66,14 @@ def constants(targets):
 def entry(msl, e):
     if e["name"] not in ("main0", "main0_u"):
         return None
-    st = re.search(r"struct %s\s*\{(.*?)\};" % e["ret"], msl, re.S)
+    st = re.search(r"struct %s\s*\{(.*?)\};" % e["ret"], msl, re.DOTALL)
     outs = (
         [
             (ty, nm, int(n), fc)
             for ty, nm, n, fc in re.findall(
                 r"^\s*((?:uint|float)[234]?)\s+(\w+)\s*\[\[color\((\d+)\)(?:, function_constant\((\w+)\))?\]\];",
                 st.group(1),
-                re.M,
+                re.MULTILINE,
             )
         ]
         if st

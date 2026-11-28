@@ -13,7 +13,7 @@ from pathlib import Path
 
 GFX = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(GFX / "tools"))
-import dmsh_tess  # noqa: E402
+import dmsh_tess
 
 HEAD = "#include <metal_stdlib>\nusing namespace metal;\n"
 # Test kernels: every triangle of a patch in mode md (dm_tcount entries of 6 vertices, at most 4096 entries a patch) and the cull decision
@@ -32,7 +32,7 @@ kernel void t_cull(device const half* lev [[buffer(0)]], device uint* out [[buff
 def host_kernel():
     """The text of nvn_tess.inc's k_tess_msl, as the host compiles it."""
     inc = (GFX / "nvn" / "nvn_tess.inc").read_text()
-    m = re.search(r"static const char \*k_tess_msl = (.*?);\n", inc, re.S)
+    m = re.search(r"static const char \*k_tess_msl = (.*?);\n", inc, re.DOTALL)
     return "".join(
         ast.literal_eval(s) for s in re.findall(r'"(?:[^"\\]|\\.)*"', m.group(1))
     )

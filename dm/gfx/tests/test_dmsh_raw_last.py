@@ -14,12 +14,12 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_dmsh_ampere_alu import STORE, s2r_tid, waiting  # noqa: E402
-from test_dmsh_ampere_mem import EXIT, Translated, inst  # noqa: E402
+from test_dmsh_ampere_alu import STORE, s2r_tid, waiting
+from test_dmsh_ampere_mem import EXIT, Translated, inst
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
-from dmsh_chain import MAC_METAL  # noqa: E402  (the build's Mac compile)
+from dmsh_chain import MAC_METAL
 
 LDG = (
     0x000EA200081E890F,

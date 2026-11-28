@@ -20,8 +20,8 @@ sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dmsh_abi as abi
 import dmsh_rewrite
-import test_dmsh_control_flow as cf  # noqa: E402  (the translator harness; its module, so its own tests do not run here)
-from dmsh_chain import MAC_METAL  # noqa: E402  (the build's Mac compile)
+import test_dmsh_control_flow as cf
+from dmsh_chain import MAC_METAL
 
 PT, WORK, EXIT, bits, bra = cf.PT, cf.WORK, cf.EXIT, cf.bits, cf.bra
 tg_fence, tg_spill, FENCE = (

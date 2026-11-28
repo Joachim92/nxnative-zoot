@@ -21,8 +21,8 @@ assert spec and spec.loader
 nsp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(nsp)
 sys.path.insert(0, str(REPO / "dm/gfx/tools"))
-import dmsh_chain  # noqa: E402
-import tool_lock  # noqa: E402
+import dmsh_chain
+import tool_lock
 
 
 def fake_run(

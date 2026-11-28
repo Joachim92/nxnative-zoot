@@ -483,8 +483,7 @@ def build_from(recs, masks, ocs, out_dir):
             f.write(
                 f"# nn::jit image (dm/tools/jit_capture.py) from {len(sessions)} captures\nlayout\t{rx_size:#x}\t{ro_size:#x}\t{align(end):#x}\n"
             )
-            for c, m in sorted(masks.items()):
-                f.write(f"keydata\t{c}\t{m.hex()}\n")
+            f.writelines(f"keydata\t{c}\t{m.hex()}\n" for c, m in sorted(masks.items()))
             for c, (e, n, z) in sorted(ocs.items()):
                 f.write(f"outcode\t{c}\t{e:#x}\t{n:#x}\t{z:#x}\n")
             for name, (off, size, pre) in mods.items():

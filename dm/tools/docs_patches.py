@@ -15,7 +15,7 @@ import types
 REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "dm/tools"))
 sys.path.insert(0, str(REPO / "dm/games"))
-import game  # noqa: E402
+import game
 
 OUT = REPO / "docs" / "agents" / "game-patches.md"
 SDK = REPO / "dm/tools/sdk_patches.py"

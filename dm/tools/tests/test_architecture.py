@@ -10,7 +10,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "dm/tools"))
-import docs_patches  # noqa: E402
+import docs_patches
 
 # A game's title ID: Switch (01) or Switch 2 (04), a base game (000), its update (800) or another program of the game (001), as digits or an integer, whose leading zero C does not need.
 # 0100000000000xxx is firmware content (hle_fs.c's MiiModel), not a game; shader keys are also 16 digits, but they do not take this form unless by chance
@@ -24,7 +24,7 @@ def code_lines(p):  # (line number, the line without its // or /* */ comment)
         r"/\*.*?\*/",
         lambda m: "\n" * m.group(0).count("\n"),
         p.read_text(errors="replace"),
-        flags=re.S,
+        flags=re.DOTALL,
     )
     return [
         (n, re.sub(r"//.*", "", line)) for n, line in enumerate(text.splitlines(), 1)

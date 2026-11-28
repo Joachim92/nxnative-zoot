@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import issue_areas  # noqa: E402
-import pr_areas  # noqa: E402
+import issue_areas
+import pr_areas
 
 TOTK = "0100F2C0115B6000"
 HADES = "0100535012974000"

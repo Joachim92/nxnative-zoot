@@ -14,12 +14,12 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
-import dmsh_abi  # noqa: E402
-import dmsh_chain  # noqa: E402
-import dmsh_entry  # noqa: E402
-import dmsh_fetch  # noqa: E402
-import dmsh_rewrite  # noqa: E402
-import dmsh_side  # noqa: E402
+import dmsh_abi
+import dmsh_chain
+import dmsh_entry
+import dmsh_fetch
+import dmsh_rewrite
+import dmsh_side
 
 blend_zero = dmsh_rewrite.blend_zero
 

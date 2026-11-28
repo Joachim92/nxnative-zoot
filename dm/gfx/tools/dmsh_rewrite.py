@@ -36,7 +36,7 @@ def membar_fence(msl):
         r"^([ \t]*)" + re.escape(_MEMBAR) + r"\n\1" + re.escape(_MEMBAR) + r"$",
         lambda m: m[1] + _MEMBAR,
         msl,
-        flags=re.M,
+        flags=re.MULTILINE,
     )
     return msl.replace(_MEMBAR, fence)
 
@@ -65,7 +65,7 @@ def per_vertex(msl):
                 f"per-vertex input dm_pv{m[1]}_{m[2]} at user(locn{m[3]}), not at the translator's location"
             )
     locs = sorted({int(m[1]) for m in found})
-    st = re.search(r"\nstruct main0_in\n\{(\n.*?)\n\};", msl, re.S)
+    st = re.search(r"\nstruct main0_in\n\{(\n.*?)\n\};", msl, re.DOTALL)
     if not st or not all(st.start(1) <= m.start() < st.end(1) for m in found):
         raise ValueError("per-vertex inputs outside main0_in")
     both = [l for l in locs if re.search(rf"\[\[user\(locn{l}\)", st[1])]
@@ -89,7 +89,7 @@ def per_vertex(msl):
     )
 
 
-BIT0_AND = re.compile(r"^[ \t]*(u?int) (_\d+) = ([^;\n]+) & 1u?;$", re.M)
+BIT0_AND = re.compile(r"^[ \t]*(u?int) (_\d+) = ([^;\n]+) & 1u?;$", re.MULTILINE)
 BIT0_LOOSER = re.compile(
     r"\|\||&&|[|^?,]"
 )  # an operator binding looser than &: `a | b & 1` is a | (b & 1), not bit 0
@@ -105,7 +105,7 @@ def bit0_operand(
         e = f
 
 
-BIT0_TEST = re.compile(r"^[ \t]*bool (_\d+) = (_\d+) != 0u?;$", re.M)
+BIT0_TEST = re.compile(r"^[ \t]*bool (_\d+) = (_\d+) != 0u?;$", re.MULTILINE)
 BIT0_MASK = re.compile(r"= (_\d+) \? \(-1\) : 0;")
 BIT0_WRITE = re.compile(
     r"\b(_\d+)\b[ \t]*(?:<<|>>|[-+*/%&|^])?=(?!=)"
@@ -114,7 +114,7 @@ BIT0_OTHER = re.compile(
     r"(?:\+\+|--)[ \t]*(_\d+)\b|\b(_\d+)[ \t]*(?:\+\+|--)|&(_\d+)\b"
 )  # an increment, or the temporary's address
 BIT0_BODY = re.compile(
-    r"^\{\n.*?^\}$", re.M | re.S
+    r"^\{\n.*?^\}$", re.MULTILINE | re.DOTALL
 )  # a function's body: its braces alone in column 0
 
 
@@ -285,7 +285,7 @@ def uniform_tests(msl):
         ]
         at = m.end()
     body = "".join(out) + msl[at:]
-    head = re.search(r"^using namespace metal;\n", body, re.M)
+    head = re.search(r"^using namespace metal;\n", body, re.MULTILINE)
     if not head:
         raise ValueError(
             'uniform tests: no "using namespace metal;" to put dm_uword after'
@@ -377,7 +377,7 @@ HMMA_ARGS = [
 HMMA_CALL = re.compile(r"\bdmsh_hmma16816_f16\(([^()]*)\)")
 
 TG_ARRAY = re.compile(
-    r"^[ \t]+threadgroup (spvUnsafeArray<uint, \d+>) (\w+);[ \t]*$", re.M
+    r"^[ \t]+threadgroup (spvUnsafeArray<uint, \d+>) (\w+);[ \t]*$", re.MULTILINE
 )
 
 
@@ -425,7 +425,7 @@ HMMA_COPY = re.compile(
 
 HMMA_DECL = re.compile(
     r"^[ \t]*(?:const[ \t]+)?[A-Za-z_]\w*(?:<[^<>;]*>)?[ \t]+(\w+)[ \t]*=[ \t]*([^;\n]+);",
-    re.M,
+    re.MULTILINE,
 )
 
 HMMA_WRITE = re.compile(
@@ -779,7 +779,7 @@ def max_threads(msl, local):
         "[[max_total_threads_per_threadgroup(%d)]]\n\\1" % n,
         msl,
         count=1,
-        flags=re.M,
+        flags=re.MULTILINE,
     )
 
 
@@ -791,7 +791,7 @@ def max_threads(msl, local):
 # atomics become device atomics. Returns the shader and the bytes per workgroup (0: unchanged)
 TG_DECL = re.compile(
     r"^([ \t]*)threadgroup (spvUnsafeArray<(\w+), (\d+)>|\w+) (\w+)(?:\[(\d+)\])?;[ \t]*$",
-    re.M,
+    re.MULTILINE,
 )
 
 TG_BYTES = {
@@ -1004,7 +1004,7 @@ def border_emu(msl):
     """The samples of the argument buffer's textures through its sampler members, T.sample(S, args) → dm_bs(T.sample(S, args), block, bit, T, S_w, args) (see BORDER_HELPERS);
     the source unchanged when it samples through none. Only samples of float textures: an integer texture is not filtered, and its border colour is Maxwell's integer one, which
     the host does not correct (it keeps Metal's nearest)"""
-    body = re.search(r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};", msl, re.S)
+    body = re.search(r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};", msl, re.DOTALL)
     if not body:
         return msl
     # members with attributes after their id too (see reflect): the twins' ids go after every one of them
@@ -1013,7 +1013,7 @@ def border_emu(msl):
         for m in re.finditer(
             r"^\s*(.+?)\s+(\w+)\s*\[\[id\((\d+)\)(?:\s*,\s*\w+\(\d+\))*\]\];",
             body.group(1),
-            re.M,
+            re.MULTILINE,
         )
     ]
     samplers = [n for ty, n, _ in members if ty == "sampler"]
@@ -1219,12 +1219,12 @@ BLEND_ZERO_PARAM = f"constant dm_blend_state& dm_blend [[buffer({abi.BLEND_BUFFE
 def blend_zero(msl):
     """→ (msl with dm_blend0(out, dm_blend); before each `return out;` line of main0, the word as main0's last parameter and the helpers before main0, the number of returns guarded).
     Unchanged (0) when main0 has no float4 colour output, is not of a shape dmsh_side.entry knows, has its body shared already, or returns other than on a line of its own"""
-    st = re.search(r"struct main0_out\s*\{(.*?)\};", msl, re.S)
+    st = re.search(r"struct main0_out\s*\{(.*?)\};", msl, re.DOTALL)
     cols = (
         [
             (nm, int(c))
             for ty, nm, c in re.findall(
-                r"^\s*(\w+)\s+(\w+)\s*\[\[color\((\d+)\)\]\];", st.group(1), re.M
+                r"^\s*(\w+)\s+(\w+)\s*\[\[color\((\d+)\)\]\];", st.group(1), re.MULTILINE
             )
             if ty == "float4"
         ]
@@ -1250,7 +1250,7 @@ def blend_zero(msl):
         r"^([ \t]*)return out;$",
         lambda m: f"{m.group(1)}dm_blend0(out, dm_blend);\n{m.group(1)}return out;",
         body,
-        flags=re.M,
+        flags=re.MULTILINE,
     )
     if not k or k != n:
         return msl, 0

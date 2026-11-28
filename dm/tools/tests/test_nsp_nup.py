@@ -554,10 +554,9 @@ class Survey(Base):
             ),
             mock.patch.object(
                 nsp, "package_reader", side_effect=AssertionError("read a package")
-            ),
+            ),self.assertRaises(Stop)
         ):
-            with self.assertRaises(Stop):
-                nsp.main(nsp.parse_args([str(self.path), "--survey-only"]))
+            nsp.main(nsp.parse_args([str(self.path), "--survey-only"]))
         self.assertEqual(seen["app"], NEW)
         self.assertIsNone(seen["base"])
 
@@ -1103,15 +1102,14 @@ class Main(Base):
             ),
             mock.patch.object(
                 nsp, "package_reader", side_effect=AssertionError("read a package")
-            ),
+            ),self.assertRaises(Stop)
         ):
-            with self.assertRaises(Stop):
-                nsp.main(
-                    nsp.parse_args(
-                        [str(target), "--platform", "mac"]
-                        + (["--package", package] if package else [])
-                    )
+            nsp.main(
+                nsp.parse_args(
+                    [str(target), "--platform", "mac"]
+                    + (["--package", package] if package else [])
                 )
+            )
         return Path(seen["DM_ROOT"]), said
 
     def test_needs_no_keys_and_builds_beside_the_nup(self):

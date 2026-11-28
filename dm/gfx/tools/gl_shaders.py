@@ -159,7 +159,7 @@ def fixups(t):
         r"^[ \t]*out\s+(?:highp\s+|mediump\s+|lowp\s+)?vec4\s+gl_Position\s*;",
         "",
         t,
-        flags=re.M,
+        flags=re.MULTILINE,
     )
     out, i = [], 0
     for m in re.finditer(r"\btextureOffset\s*\(", t):
@@ -219,7 +219,7 @@ def uni_members(refl, ms, prefix, base, f, bools):
 # the texture functions stay for fixups(), which renames them after preprocessing (a macro could hide one)
 def es100(t, stage):
     t = re.sub(
-        r"^[ \t]*precision[ \t]+\w+[ \t]+\w+[ \t]*;\r?[ \t]*\r?\n", "", t, flags=re.M
+        r"^[ \t]*precision[ \t]+\w+[ \t]+\w+[ \t]*;\r?[ \t]*\r?\n", "", t, flags=re.MULTILINE
     )
     t = re.sub(r"\b(?:lowp|mediump|highp)\b[ \t]*", "", t)
     t = re.sub(r"\battribute\b", "in", t)
@@ -235,7 +235,7 @@ def es100(t, stage):
 def translate(src, stage, key, tmp):
     """GLSL → MSL; returns (msl path, table fields) or an error string"""
     t = src.decode("latin1")
-    v = re.search(r"^[ \t]*#version[ \t]+(\d+)[^\n]*\n?", t, re.M)
+    v = re.search(r"^[ \t]*#version[ \t]+(\d+)[^\n]*\n?", t, re.MULTILINE)
     if not v or v.group(1) == "100":
         src = es100(t.replace(v.group(0), "", 1) if v else t, stage).encode("latin1")
     g = os.path.join(tmp, f"{key}.{stage}")

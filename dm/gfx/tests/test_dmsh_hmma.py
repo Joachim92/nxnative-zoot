@@ -4,10 +4,7 @@ GPU the rewritten body against a CPU reference of PTX mma.m16n8k16 (f16 sources 
 of calls with TensorPass's flags (an accumulator kept in its slot between calls, A kept from the call before, C = 0, A loaded from shared memory where an LDSM read it,
 plain and transposed). With DMSH_TEST_XLATE (the translator), the flags it gives two chained HMMAs on an LDSM's matrices."""
 
-import ast
 import bisect
-import collections
-import itertools
 import json
 import os
 import re
@@ -21,8 +18,8 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
-import dmsh_rewrite  # noqa: E402
-from dmsh_rewrite import hmma_msl  # noqa: E402
+import dmsh_rewrite
+from dmsh_rewrite import hmma_msl
 
 scope = vars(dmsh_rewrite)
 

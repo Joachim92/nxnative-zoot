@@ -115,7 +115,7 @@ def game_names(root):  # title ID → name, from the games table
     return dict(
         (i, n)
         for n, i in re.findall(
-            r"^\| \[([^\]]+)\]\(([0-9A-F]{16})/README\.md\)", table, re.M
+            r"^\| \[([^\]]+)\]\(([0-9A-F]{16})/README\.md\)", table, re.MULTILINE
         )
     )
 

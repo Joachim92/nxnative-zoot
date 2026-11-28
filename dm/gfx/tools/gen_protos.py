@@ -11,7 +11,7 @@ hdr, names_path, out = sys.argv[1:4]
 src = open(hdr).read()
 protos = {}
 for m in re.finditer(
-    r"typedef\s+([\w\s\*]+?)\s*\(\*PFNNVN(\w+)PROC\)\s*\(([^;]*?)\);", src, re.S
+    r"typedef\s+([\w\s\*]+?)\s*\(\*PFNNVN(\w+)PROC\)\s*\(([^;]*?)\);", src, re.DOTALL
 ):
     ret, key, args = m.group(1).strip(), m.group(2), " ".join(m.group(3).split())
     protos[key] = (

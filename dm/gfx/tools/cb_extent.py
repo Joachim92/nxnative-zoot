@@ -12,8 +12,8 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import dmsh_abi as abi  # noqa: E402
-from c1_guard import (  # noqa: E402  (memo_map: DMSH_TABLE_MEMO, see c1_guard.py)
+import dmsh_abi as abi
+from c1_guard import (
     Interval,
     definitions_of,
     known,
@@ -27,7 +27,7 @@ from c1_guard import (  # noqa: E402  (memo_map: DMSH_TABLE_MEMO, see c1_guard.p
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools")
 )
-import shader_lib  # noqa: E402
+import shader_lib
 
 MAX = 65536
 
@@ -169,8 +169,7 @@ def main():
         stream.write(
             "# shader key, then reg:bytes for each uniform slot whose reads stay inside its first bytes, and s<reg> for each storage slot it never writes (cb_extent.py)\n"
         )
-        for line in rows:
-            stream.write(line + "\n")
+        stream.writelines(line + "\n" for line in rows)
     print(
         f"bounded uniform reads: {slots} slots; storage slots never written: {ro}; {len(rows)} shaders"
     )

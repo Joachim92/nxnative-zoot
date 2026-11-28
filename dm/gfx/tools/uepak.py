@@ -929,7 +929,7 @@ def io_archive(toc, i, decode, chunk=None):
             )
         if stored < raw:
             d = decode(d, raw)
-        mine = sorted(((ents[s] >> 34, s) for s in idx[first : first + cnt]))
+        mine = sorted((ents[s] >> 34, s) for s in idx[first : first + cnt])
         for (at, s), (nxt, _) in zip(mine, mine[1:] + [(raw, None)]):
             if (ents[s] >> 4) & 0x3FFFFFFF != g:
                 raise ValueError(

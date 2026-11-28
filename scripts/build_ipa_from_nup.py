@@ -900,7 +900,7 @@ def package_reader(repo, keys, env):
                     run([nx[0], keys, "--contents", *paths], log, env=env, ok=(5,))
                 except BuildError as e:
                     text = log.read_text(errors="replace") if log.exists() else ""
-                    m = re.search(KEYS_RED, text, re.M)
+                    m = re.search(KEYS_RED, text, re.MULTILINE)
                     if m:
                         raise BuildError(m.group(1)) from e
                     tail = "\n".join(text.splitlines()[-20:])
@@ -945,7 +945,7 @@ def package_reader(repo, keys, env):
                     run([nx[0], keys, "--keys", *paths], log, env=env, ok=(6,))
                 except BuildError:
                     return
-                m = re.search(KEYS_RED, log.read_text(errors="replace"), re.M)
+                m = re.search(KEYS_RED, log.read_text(errors="replace"), re.MULTILINE)
                 if m:
                     raise BuildError(m.group(1))
 
@@ -4707,7 +4707,7 @@ def split_shaders(
     text = (logs / "shader_split.log").read_text(errors="replace")
     m = re.search(r"shaders: (\d+) \(", text)
     bad = re.search(
-        r"^\[RED\] (\d+) file\(s\) could not be read.*$", text, re.M
+        r"^\[RED\] (\d+) file\(s\) could not be read.*$", text, re.MULTILINE
     )  # the split leaves out a file no reader reads (its own red line per file in the log) and goes on
     if (
         bad and not provisional
@@ -4806,7 +4806,7 @@ def seen_listed(g):  # the keys of the profile's shader_seen.tsv
         re.findall(
             r"^[0-9a-f]{16}\b",
             g.table("shader_seen.tsv").read_text(errors="replace"),
-            re.M,
+            re.MULTILINE,
         )
     )
 
@@ -5254,9 +5254,9 @@ def build_shaders(
         f"{sum(1 for _ in shader_lib.view(sh / 'cache' / f'b-{chain}').glob('*_b.metallib'))} Mac shader libraries kept for the Mac run command ({sh / 'cache' / f'b-{chain}'})"
     )
     t = log.read_text(errors="replace")
-    if own := re.search(r"^note: (built with this Mac\'s compilers.*)$", t, re.M):
+    if own := re.search(r"^note: (built with this Mac\'s compilers.*)$", t, re.MULTILINE):
         say(own.group(1))
-    if lost := re.search(r"^\[RED\] lost without failing: .*$", t, re.M):
+    if lost := re.search(r"^\[RED\] lost without failing: .*$", t, re.MULTILINE):
         say(
             f"{lost.group(0)}; each is named in {log}, and the build goes on: a shader the game never reaches costs nothing"
         )

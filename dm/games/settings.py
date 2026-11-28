@@ -78,7 +78,7 @@ def fixups_keys(
         return {}
     return {
         m[1]: m[2].strip()
-        for m in re.finditer(r"^# (\w+)\t(.*)$", path.read_text(encoding="utf-8"), re.M)
+        for m in re.finditer(r"^# (\w+)\t(.*)$", path.read_text(encoding="utf-8"), re.MULTILINE)
     }
 
 
@@ -91,7 +91,7 @@ def build(gid, patched, control):
         sys.exit(f"SETTINGS_PLATFORM must be ios or mac: {platform}")
     g = game.load(gid)
     macros = dict(
-        re.findall(r"^#define (DM_GAME_\w+) (.*)$", game.header_one(g), re.M)
+        re.findall(r"^#define (DM_GAME_\w+) (.*)$", game.header_one(g), re.MULTILINE)
     )  # the host's own defaults, as it is compiled for this game
     keys = fixups_keys(Path(patched) / "main.fixups.tsv")
     have = nacp.languages(control)

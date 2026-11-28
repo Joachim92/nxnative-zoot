@@ -1,7 +1,6 @@
 """Extended multiplication (dmsh_rewrite.py mul_extended): scalar spvMulExtended calls reach overloads outside spirv-cross's optnone template, and on this Mac's GPU their low and
 high halves match 64-bit products for literal (power of two or not) and variable multipliers, unsigned and signed, including overflow; vector calls keep the template."""
 
-import ast
 import re
 import shutil
 import subprocess
@@ -12,7 +11,7 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
-from dmsh_rewrite import mul_extended  # noqa: E402
+from dmsh_rewrite import mul_extended
 
 # spirv-cross's helper as it writes it, and its result structs
 HEAD = """#include <metal_stdlib>

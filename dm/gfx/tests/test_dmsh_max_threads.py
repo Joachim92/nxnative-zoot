@@ -13,8 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 TOOLS = ROOT / "dm/gfx/tools"
 sys.path.insert(0, str(TOOLS))
-import dmsh_chain  # noqa: E402
-import dmsh_rewrite  # noqa: E402
+import dmsh_chain
+import dmsh_rewrite
 
 SHADER = """#include <metal_stdlib>
 #include <simd/simd.h>

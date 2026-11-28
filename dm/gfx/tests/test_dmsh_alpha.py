@@ -3,7 +3,6 @@ a library that compiles for the Mac and the iPhone, and shaders without a float 
 sources and their side libraries, compiled"""
 
 import pathlib
-import re
 import shutil
 import subprocess
 import sys

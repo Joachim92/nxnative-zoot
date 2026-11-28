@@ -15,7 +15,7 @@ TOOLS = ROOT / "dm/gfx/tools"
 
 
 sys.path.insert(0, str(TOOLS))
-import dmsh_chain  # noqa: E402
+import dmsh_chain
 
 
 def mac_metal():

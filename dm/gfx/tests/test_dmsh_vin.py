@@ -2,7 +2,6 @@
 then other-sign shadows while attribute indices 16-30 last, OR them into the input in both entry points, leave the transform feedback entry out, and compile with the Metal compiler
 for macOS and iOS (temporary files only in a temporary folder)."""
 
-import os
 import re
 import subprocess
 import sys
@@ -129,7 +128,7 @@ class ShadowInputs(unittest.TestCase):
     def test_refusals(self):
         self.assertEqual(dmsh_vin.variant(shader(["float4"]))[1], "no integer input")
         no_input = re.sub(
-            r"\nstruct main0_in\n\{\n.*?\n\};\n", "\n", shader(["uint4"]), flags=re.S
+            r"\nstruct main0_in\n\{\n.*?\n\};\n", "\n", shader(["uint4"]), flags=re.DOTALL
         ).replace("main0_in in [[stage_in]], ", "")
         self.assertEqual(
             dmsh_vin.variant(no_input), (None, "no integer input")

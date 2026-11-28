@@ -11,8 +11,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 BIN = REPO / "dm/gfx/tools/spirv_cross_bin"
 sys.path.insert(0, str(REPO / "dm/gfx/tools"))
-import dmsh_chain  # noqa: E402
-import tool_lock  # noqa: E402
+import dmsh_chain
+import tool_lock
 
 
 class Pin(unittest.TestCase):
@@ -38,7 +38,7 @@ class Pin(unittest.TestCase):
         self.assertEqual(lock["spirv-cross"], tool_lock.sha16(BIN / "spirv-cross"))
 
     def test_pinned_release_and_licences(self):
-        m = re.search(r"^TAG=(\S+)", (BIN / "build.sh").read_text(), re.M)
+        m = re.search(r"^TAG=(\S+)", (BIN / "build.sh").read_text(), re.MULTILINE)
         assert m, "build.sh pins no TAG"
         tag = m[1]
         r = subprocess.run(

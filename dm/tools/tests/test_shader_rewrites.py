@@ -13,12 +13,12 @@ from typing import Any
 REPO = Path(__file__).resolve().parents[3]
 TOOLS = REPO / "dm/gfx/tools"
 sys.path.insert(0, str(TOOLS))
-import dmsh_abi  # noqa: E402
-import dmsh_atomic  # noqa: E402
-import dmsh_entry  # noqa: E402
-import dmsh_fetch  # noqa: E402
-import dmsh_reflect  # noqa: E402
-import dmsh_side  # noqa: E402
+import dmsh_abi
+import dmsh_atomic
+import dmsh_entry
+import dmsh_fetch
+import dmsh_reflect
+import dmsh_side
 
 ns: dict[str, Any] = {**vars(dmsh_reflect), **vars(dmsh_entry)}
 attributes, has_word, fs_uint = ns["attributes"], ns["has_word"], ns["fs_uint"]

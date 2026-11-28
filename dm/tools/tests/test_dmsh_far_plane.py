@@ -8,7 +8,7 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[3] / "dm/gfx/tools"
 sys.path.insert(0, str(TOOLS))
-import dmsh_reflect  # noqa: E402
+import dmsh_reflect
 
 GL = "    out.gl_Position.z = fma(out.gl_Position.z, 0.5, out.gl_Position.w * 0.5);\n"
 

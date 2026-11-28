@@ -12,13 +12,12 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
 import dmsh_abi
 import dmsh_entry
-import dmsh_logic
 import dmsh_side
 
 sys.path.insert(
     0, str(pathlib.Path(__file__).resolve().parent)
 )  # its sibling test module, also when the file runs alone (python -m unittest <file>, as CI does)
-from test_dmsh_alpha import compile_lib  # noqa: E402
+from test_dmsh_alpha import compile_lib
 
 MAIN = """#include <metal_stdlib>
 using namespace metal;

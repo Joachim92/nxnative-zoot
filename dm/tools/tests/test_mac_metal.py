@@ -8,13 +8,13 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "dm/gfx/tools"))
-import dmsh_chain  # noqa: E402
+import dmsh_chain
 
 
 class MacMetal(unittest.TestCase):
     def test_command(self):
         mac_min = re.search(
-            r"^MACOS_MIN := (\S+)", (REPO / "dm/mac/min_os.mk").read_text(), re.M
+            r"^MACOS_MIN := (\S+)", (REPO / "dm/mac/min_os.mk").read_text(), re.MULTILINE
         )
         assert mac_min is not None
         self.assertEqual(

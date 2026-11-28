@@ -5,8 +5,9 @@ import re
 import struct
 import sys
 import unittest
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, cast
+from typing import cast
 
 from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
 

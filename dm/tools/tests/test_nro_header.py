@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(
     0, str(Path(__file__).resolve().parent)
 )  # its sibling test module, also when the file runs alone (python -m unittest <file>, as CI does)
-from test_nso_match import RET, image  # noqa: E402
+from test_nso_match import RET, image
 
 TOOLS = Path(__file__).resolve().parents[1]
 

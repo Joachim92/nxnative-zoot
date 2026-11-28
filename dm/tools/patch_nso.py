@@ -305,10 +305,7 @@ if BUILD_ID not in PATCHES["CUTS"]:
             for bid, disp, n in known:
                 f.write(f"registered\t{bid}\t{disp}\t{n}\n")
             for kind, got in (("patch", outcomes), ("sdk", sdk_outcomes)):
-                for name, offs, why in got:
-                    f.write(
-                        f"{kind}\t{name}\t{','.join(f'{o:#x}' for o in offs) if offs else '-'}\t{why}\n"
-                    )
+                f.writelines(f"{kind}\t{name}\t{','.join(f'{o:#x}' for o in offs) if offs else '-'}\t{why}\n" for name, offs, why in got)
 # the frame step of a main with no FRAME_STEP of its build, placed by the function it patches (MATCH_FRAME_STEP), found before any cut changes the image
 FS_MATCH = None
 if NAME == "main" and BUILD_ID not in PATCHES["FRAME_STEP"]:
@@ -652,7 +649,7 @@ def regs_in(ins):
 
 
 def pick(avoid, n=2):
-    out = [r for r in range(0, 16) if r not in avoid and r != 18][:n]
+    out = [r for r in range(16) if r not in avoid and r != 18][:n]
     assert len(out) == n
     return out
 
@@ -4612,7 +4609,8 @@ import hashlib
 with (
     open(os.path.join(outdir, "build_src.sha256"), "w") as f
 ):  # the same for every module: the rewriter and every patch file, by path from dm/tools
-    for src_ in (
+    f.writelines(hashlib.sha256(open(src_, "rb").read()).hexdigest()
+            + f"  {os.path.relpath(os.path.abspath(src_), os.path.dirname(os.path.abspath(__file__)))}\n" for src_ in (
         os.path.abspath(__file__),
         nso.__file__,
         nso_code.__file__,
@@ -4629,11 +4627,7 @@ with (
         snowdrop_pools.__file__,
         os.path.join(os.path.dirname(ue_malloc.__file__), "loader_census.py"),
         *PATCH_FILES,
-    ):
-        f.write(
-            hashlib.sha256(open(src_, "rb").read()).hexdigest()
-            + f"  {os.path.relpath(os.path.abspath(src_), os.path.dirname(os.path.abspath(__file__)))}\n"
-        )
+    ))
 with open(P("fixups.tsv"), "w") as f:
     f.write(
         f"# PATCH_OFF\t{PATCH_OFF:#x}\n# KEY_PAGE_OFF\t{KEY_PAGE_OFF:#x}\n# KEY_PAGE_SIZE\t0x4000\n# TEXT_END\t{TEXT_END:#x}\n# RO_OFF\t{RO_OFF:#x}\n# DATA_OFF\t{DATA_OFF:#x}\n"

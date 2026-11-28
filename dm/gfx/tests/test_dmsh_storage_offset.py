@@ -13,8 +13,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_dmsh_maxwell_ftz import EXIT, PT, RZ, TOOLS, code, sts  # noqa: E402
-from test_dmsh_nvn2_buffers import EXIT as A_EXIT  # noqa: E402
+from test_dmsh_maxwell_ftz import EXIT, PT, RZ, TOOLS, code, sts
+from test_dmsh_nvn2_buffers import EXIT as A_EXIT
 from test_dmsh_nvn2_buffers import MOV_R6_C3_10, SUATOM_R5, ULDC64_C0_10
 
 

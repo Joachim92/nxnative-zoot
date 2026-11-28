@@ -534,7 +534,7 @@ if __name__ == "__main__":
             re.search(
                 r"^# BUILD_ID\s+(\w+)",
                 (Path(a[2]) / "main.fixups.tsv").read_text(errors="replace"),
-                re.M,
+                re.MULTILINE,
             ),
         )
         print(

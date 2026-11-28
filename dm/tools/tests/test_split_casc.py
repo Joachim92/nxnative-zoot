@@ -13,7 +13,7 @@ from pathlib import Path
 from dm.tools.tests.test_split_gzip import REPO, fz, ss
 
 sys.path.insert(0, str(REPO / "dm/gfx/tools"))
-import casc  # noqa: E402
+import casc
 
 KEY = "079013ef272cc109bebfc8b62fbd2a16"
 HEADER = "FileId!STRING:0|KeyLayout!DEC:4|Chunk!DEC:8|Archive!DEC:8|CKey!HEX:16|CSize!DEC:4|EKey!HEX:16|ESize!DEC:4|Encoding!STRING:0|Path!STRING:0|Flags!STRING:0"

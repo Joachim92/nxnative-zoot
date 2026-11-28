@@ -16,7 +16,7 @@ from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "dm/tools"))
-import romfs_image  # noqa: E402
+import romfs_image
 
 spec = importlib.util.spec_from_file_location(
     "build_ipa_from_nup", REPO / "scripts/build_ipa_from_nup.py"

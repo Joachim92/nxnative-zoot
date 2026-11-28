@@ -388,7 +388,7 @@ def _entry_screen(body, locn):
 
 def screen_varyings(msl):
     """The interpolated outputs (locn numbers, sorted) of a vertex shader that are its clip → screen varying in every entry point that returns the output struct"""
-    ost = re.search(r"struct main0_out\s*\{(.*?)\};", msl, re.S)
+    ost = re.search(r"struct main0_out\s*\{(.*?)\};", msl, re.DOTALL)
     locn = {
         m.group(1): int(m.group(2))
         for m in re.finditer(
@@ -396,7 +396,7 @@ def screen_varyings(msl):
         )
     }
     entries = list(
-        re.finditer(r"\nvertex main0_out \w+\(.*?\)\n\{\n(.*?)\n\}\n", msl, re.S)
+        re.finditer(r"\nvertex main0_out \w+\(.*?\)\n\{\n(.*?)\n\}\n", msl, re.DOTALL)
     )
     if not locn or not entries:
         return []
@@ -494,7 +494,7 @@ def fold(msl, bindings, om_only_ok=False):
             if mb in tex and text.count(f"spvDescriptorSet0.{mb}.") > conv[reg[mb]]
         }
     )
-    om = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.S)
+    om = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.DOTALL)
     if not om:
         return None, "no output struct"
     outs = [

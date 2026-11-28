@@ -18,8 +18,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools")
 )
-import romfs  # noqa: E402
-import shader_lib  # noqa: E402
+import romfs
+import shader_lib
 
 ACCESS = re.compile(r"\b[a-z]+_c1\)\._m0\[([^\]]+)\]")
 DEFINITION = re.compile(r"\b(u?int|u?short|u?long|bool)\s+(_\d+)\s*=\s*([^;]+);")
@@ -484,8 +484,7 @@ def main():
         stream.write(
             f"{shader_lib.table_head(lib)} {stamp}\n"
         )  # the library's chain version and the profile inputs it was built from
-        for key in keys:
-            stream.write(key + "\n")
+        stream.writelines(key + "\n" for key in keys)
     print(f"not proven bounded: {len(keys)} shaders")
 
 

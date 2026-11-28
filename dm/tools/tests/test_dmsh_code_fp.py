@@ -10,7 +10,7 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[3]
 TOOLS = REPO / "dm/gfx/tools"
 sys.path.insert(0, str(TOOLS))
-import dmsh_chain  # noqa: E402
+import dmsh_chain
 
 BASE = '''"""module doc"""
 import re

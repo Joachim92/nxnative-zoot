@@ -3,7 +3,6 @@
 import ast
 import re
 import struct
-import sys
 import unittest
 from pathlib import Path
 

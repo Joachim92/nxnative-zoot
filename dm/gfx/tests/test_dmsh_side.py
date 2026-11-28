@@ -14,7 +14,7 @@ sys.path.insert(
 )  # its sibling test modules, also when the file runs alone (python -m unittest <file>, as CI does)
 import dmsh_side
 import pso_offline
-from test_dmsh_logic import BASE, MAIN  # noqa: E402
+from test_dmsh_logic import BASE, MAIN
 
 ONE = MAIN
 

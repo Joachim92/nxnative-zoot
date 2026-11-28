@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_dmsh_hmma import HEAD, HELPER, hmma_msl  # noqa: E402
+from test_dmsh_hmma import HEAD, HELPER, hmma_msl
 
 ROOT = Path(__file__).resolve().parents[3]
 ENGINE = ROOT / "dm/gfx/msl/ndve_engine.metal"
@@ -333,7 +333,7 @@ class EngineSource(unittest.TestCase):
     def test_every_kernel_the_host_binds_is_in_the_source(self):
         src = ENGINE.read_text()
         defined = set(re.findall(r"\bkernel void (\w+)\(", src)) | set(
-            re.findall(r"^(?:CONV|CONV3S|UP)\((\w+),", src, re.M)
+            re.findall(r"^(?:CONV|CONV3S|UP)\((\w+),", src, re.MULTILINE)
         )
         bound = kernels_bound()
         self.assertEqual(len(bound), 12)
@@ -356,7 +356,7 @@ class EngineSource(unittest.TestCase):
         ]
         layers = re.findall(
             r"\{NK_(\w+), [^{}]*?, (\d+)\}",
-            re.search(r"k_ndve_l\[\] = \{(.*?)\};", src, re.S).group(1),
+            re.search(r"k_ndve_l\[\] = \{(.*?)\};", src, re.DOTALL).group(1),
         )
         w, b, o = {}, {}, 0
         for i, (k, p) in enumerate(layers[1:], 1):

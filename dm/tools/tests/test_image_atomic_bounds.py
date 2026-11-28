@@ -34,8 +34,8 @@ spec = importlib.util.spec_from_file_location(
 atomic = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(atomic)
 sys.path.insert(0, str(ROOT / "dm/gfx/tools"))
-import dmsh_abi  # noqa: E402
-import dmsh_chain  # noqa: E402  (the builds' Metal compiles)
+import dmsh_abi
+import dmsh_chain
 
 TBIAS_BANK = dmsh_abi.TBIAS_BANK
 SPIRV_CROSS = (
@@ -65,7 +65,7 @@ def cross(spv, msl):
     source = atomic.check_msl(msl.read_text())
     assert (
         ".atomic_fetch_" in source
-        or re.search(r"<ulong, access::read_write>.*\.atomic_(max|min)\(", source, re.S)
+        or re.search(r"<ulong, access::read_write>.*\.atomic_(max|min)\(", source, re.DOTALL)
     ) and "access::read_write" in source, msl
     return source
 

@@ -14,7 +14,7 @@ import re
 import subprocess
 import sys
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pr_areas
 
@@ -112,13 +112,13 @@ def linked_issues(pr, repo, pr_numbers):
         r"<!--.*?-->",
         "",
         (pr.get("title") or "") + "\n" + (pr.get("body") or ""),
-        flags=re.S,
+        flags=re.DOTALL,
     )
     rx = r"\b(?:%s)\b:?\s+(?:#|https://github\.com/%s/issues/)(\d+)\b" % (
         LINK_WORDS,
         re.escape(repo),
     )
-    found = {int(n) for n in re.findall(rx, text, re.I)} | {
+    found = {int(n) for n in re.findall(rx, text, re.IGNORECASE)} | {
         n["number"] for n in pr["closingIssuesReferences"]["nodes"]
     }
     return sorted(found - pr_numbers)
@@ -678,7 +678,7 @@ def main(argv=None):
     git_data = analyse_git(data, a.git, a.main)
     sys.stdout.write(
         report(
-            data, git_data, triage(data, git_data), datetime.now(timezone.utc), a.limit
+            data, git_data, triage(data, git_data), datetime.now(UTC), a.limit
         )
     )
 

@@ -233,7 +233,7 @@ def one(path, tmp, root):
     # The reflection lists every declared resource; the Metal entry point only takes the ones the shader uses (Hades' ShadowMap.frag declares a buffer it never reads,
     # which the game's own pipeline layout leaves out): keep the rows whose slot is an argument of the entry point, so the host only binds, and only reports, real ones
     src = open(msl).read()
-    m = re.search(r"\bvk_" + key + r"\((.*?)\)\s*\{", src, re.S)
+    m = re.search(r"\bvk_" + key + r"\((.*?)\)\s*\{", src, re.DOTALL)
     if not m:
         red(f"{path}: entry point vk_{key} not found in the translated MSL")
     if pcs:  # the push-constant argument is `constant <block type>& name [[buffer(0)]]`: move it to its own slot
@@ -246,7 +246,7 @@ def one(path, tmp, root):
             s0, s1 = m.start(1) + a.start(1), m.start(1) + a.end(1)
             src = src[:s0] + str(pc_slot) + src[s1:]
             open(msl, "w").write(src)
-            m = re.search(r"\bvk_" + key + r"\((.*?)\)\s*\{", src, re.S)
+            m = re.search(r"\bvk_" + key + r"\((.*?)\)\s*\{", src, re.DOTALL)
             res.append(f"p:0.0={pc_slot}")
     used = {
         (c, int(n))

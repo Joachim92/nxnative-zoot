@@ -116,7 +116,7 @@ def common_strings(image):
 
 
 class Node:
-    __slots__ = ("type", "name", "size", "flags", "kids")
+    __slots__ = ("flags", "kids", "name", "size", "type")
 
     def __init__(s, t, n, z, f):
         s.type, s.name, s.size, s.flags, s.kids = t, n, z, f, []

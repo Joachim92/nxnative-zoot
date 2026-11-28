@@ -449,19 +449,18 @@ class TranslatorKey(
                 toolchain=lambda repo, env=None: (),
                 shader_profile_key=lambda *a: ("shader inputs", g.id, "digest"),
             ),
-            mock.patch.object(nsp.shader_cache, "adopt"),
+            mock.patch.object(nsp.shader_cache, "adopt"),self.assertRaises(self.Keyed)
         ):
-            with self.assertRaises(self.Keyed):
-                nsp.build_shaders(
-                    sys.executable,
-                    xlate.parents[4],
-                    self.tmp / "sh",
-                    xlate,
-                    {},
-                    self.tmp / "logs",
-                    g,
-                    pkg_key="pkg",
-                )
+            nsp.build_shaders(
+                sys.executable,
+                xlate.parents[4],
+                self.tmp / "sh",
+                xlate,
+                {},
+                self.tmp / "logs",
+                g,
+                pkg_key="pkg",
+            )
         return keys[0]
 
     def translator(self, checkout, data):

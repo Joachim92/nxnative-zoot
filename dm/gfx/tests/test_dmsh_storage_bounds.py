@@ -14,14 +14,14 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_dmsh_hull_cbe import stg  # noqa: E402
-from test_dmsh_maxwell_ftz import EXIT, PT, RZ, TOOLS, code, sts  # noqa: E402
-from test_dmsh_nvn2_buffers import EXIT as A_EXIT  # noqa: E402
+from test_dmsh_hull_cbe import stg
+from test_dmsh_maxwell_ftz import EXIT, RZ, TOOLS, code, sts
+from test_dmsh_nvn2_buffers import EXIT as A_EXIT
 from test_dmsh_nvn2_buffers import SUATOM_R5, ULDC64_C0_10, inst
-from test_dmsh_storage_offset import iadd_c, ldg, mov_c, shl_i  # noqa: E402
+from test_dmsh_storage_offset import iadd_c, ldg, mov_c, shl_i
 
 sys.path.insert(0, str(TOOLS))
-import dmsh_abi as abi  # noqa: E402
+import dmsh_abi as abi
 
 # Ampere (hi, lo)
 S2R_R5 = (0x000E260000002100, 0x0000000000057919)  # S2R R5, SR_TID.X

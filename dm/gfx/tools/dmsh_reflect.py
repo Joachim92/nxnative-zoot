@@ -98,7 +98,7 @@ def raster_facts(stage, src):
     clip → screen varyings (screen, dmsh_fetch.py screen_varyings), the vertex side of the same-pixel proof for a projective sample's tile read (nvn_mtl.m fb_tile_plan), and whether it
     draws on the far plane (far, far_plane)"""
     if stage == "ps":
-        out = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.S)
+        out = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.DOTALL)
         mem = out.group(1) if out else ""
         return {
             "discard": int("discard_fragment" in src),
@@ -111,7 +111,7 @@ def raster_facts(stage, src):
             "float_colors": sum(
                 1 << int(c)
                 for ty, c in re.findall(
-                    r"^\s*(\w+)\s+\w+\s*\[\[color\((\d+)\)[^\]]*\]\];", mem, re.M
+                    r"^\s*(\w+)\s+\w+\s*\[\[color\((\d+)\)[^\]]*\]\];", mem, re.MULTILINE
                 )
                 if ty.startswith(("float", "half"))
             ),
@@ -122,7 +122,7 @@ def raster_facts(stage, src):
         "screen": dmsh_fetch.screen_varyings(src)
     }  # clip → screen varyings (dmsh_fetch.py): the vertex side of a projective sample's tile read
     body = re.search(
-        r"\bvertex\s+\w+\s+\w+\s*\(.*?\)\s*\{(.*)\}\s*$", src, re.S
+        r"\bvertex\s+\w+\s+\w+\s*\(.*?\)\s*\{(.*)\}\s*$", src, re.DOTALL
     )  # the main function is the last function in the file
     if body and far_plane(body.group(1)):
         scr["far"] = 1
@@ -150,7 +150,7 @@ def raster_facts(stage, src):
     else:
         return {"pos_attr": -1, **scr}
     # uv pass-through (used for the "this-pixel addressing" proof in merge B step 2): the .x / .y of interpolated output locn K are taken unchanged from the .x / .y of vertex attribute A → uv_from_attr[K] = A
-    ost = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.S)
+    ost = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.DOTALL)
     locn = {
         m.group(1): int(m.group(2))
         for m in re.finditer(
@@ -391,7 +391,7 @@ def c2_array(name, ty):
     → (the c2 byte offset of element 0 (element k = the handle at that offset + 8k), the c2 byte offset of the sampler word or None), or None"""
     m = re.fullmatch(
         r"[a-z]+_t\w*?_cb(\d+)_([0-9A-F]+)",
-        name[:-5] if name.endswith("Smplr") else name,
+        name.removesuffix("Smplr"),
     )
     if not m or not ty.startswith("array<"):
         return None
@@ -432,7 +432,7 @@ def pool_arrays(src):
     the same form: the host keeps a table of that buffer's handles, as long as its last handle (nvn_mtl.m htab_gpu), so the element index is unchanged and only the textures the table names are made.
     A table's reads are not marked: its index is an element of the table, not a texture ID, and the host has made every texture the table names already (it leaves seen 0). Marked through that
     null address, Fire Emblem Fortune's Weave's lighting pass took 197 ms a frame on an M1 Pro (PR #1738)"""
-    body = re.search(r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};", src, re.S)
+    body = re.search(r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};", src, re.DOTALL)
     if not body:
         return src
     pools = {}
@@ -454,7 +454,7 @@ def pool_arrays(src):
         r"^(\s*)array<(.+), (\d+)> (\w+) \[\[id\(",
         to_pointer,
         body.group(1),
-        flags=re.M,
+        flags=re.MULTILINE,
     )
     if not pools:
         return src
@@ -471,7 +471,7 @@ def pool_arrays(src):
         r"^(\s*)(.+?)\s+(\w+)\s*\[\[id\((\d+)\)((?:\s*,\s*\w+\(\d+\))*)\]\];",
         renumber,
         members,
-        flags=re.M,
+        flags=re.MULTILINE,
     )
     structs = "".join(
         f"struct spvPool_{nm}\n{{\n    uint n;\n    ulong seen;\n    array<{el}, 1> e;\n}};\n\n"
@@ -522,20 +522,20 @@ def pool_arrays(src):
     if marked and not re.search(
         r"\bdiscard_fragment\b|\[\[\s*depth\(|\[\[\s*sample_mask\s*\]\]|\[\[\s*stencil\s*\]\]|\.write\(|\batomic_\w+_explicit\b|^\s*device\s",
         own,
-        re.M,
+        re.MULTILINE,
     ):
         src = re.sub(
             r"^(?<!\]\] )fragment\s",
             "[[early_fragment_tests]] fragment ",
             src,
-            flags=re.M,
+            flags=re.MULTILINE,
         )
     return src
 
 
 def reflect(key, stage, msl, res):
     """MSL argument buffer struct member → replay reflection: kind (same as nvn_refl.h) + NVN slot number + argument buffer member index"""
-    body = re.search(r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};", msl, re.S)
+    body = re.search(r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};", msl, re.DOTALL)
     binds = []
     # A member may carry attributes after its id: SPIRV-Cross marks the resources a fragment shader writes inside its interlock [[id(n), raster_order_group(0)]]
     # (Mario Party Superstars' light_primitive_point_cluster.bnsh, a storage buffer and two images); a member the pattern skipped left the host's argument buffer longer than the reflection
@@ -543,7 +543,7 @@ def reflect(key, stage, msl, res):
         re.finditer(
             r"^\s*(.+?)\s+(\w+)\s*\[\[id\((\d+)\)(?:\s*,\s*\w+\(\d+\))*\]\];",
             body.group(1) if body else "",
-            re.M,
+            re.MULTILINE,
         )
     )
     if body and len(members) != body.group(1).count("[[id("):
@@ -624,7 +624,7 @@ def reflect(key, stage, msl, res):
         ):  # a sampler ID itself in a uniform buffer word (handle type 2): the replay shifts it into a handle
             e.update(kind=abi.KIND_SAMP_UBO, reg=si[0], off=si[1], raw_id=True)
         elif (
-            u := decode_ubo_tex(nm[:-5] if nm.endswith("Smplr") else nm)
+            u := decode_ubo_tex(nm.removesuffix("Smplr"))
         ):  # bindless: the handle is in a uniform buffer (reg = uniform slot, off = byte offset)
             ut, us = u
             other = (
@@ -824,8 +824,8 @@ DRV_FILL = {
 INDEX_BUILTINS = {
     "gl_SampleID": (0, abi.C0_SAMPLE_BYTES - 1)
 }  # a computed index's inputs known to be bounded: the sample index, below the sample count (at most the table's bytes)
-INDEX_DEF = re.compile(r"^\s*(?:int|uint)\s+(_\d+)\s*=\s*([^;\n]+);", re.M)
-INDEX_SET = re.compile(r"^\s*(_\d+)\s*=", re.M)
+INDEX_DEF = re.compile(r"^\s*(?:int|uint)\s+(_\d+)\s*=\s*([^;\n]+);", re.MULTILINE)
+INDEX_SET = re.compile(r"^\s*(_\d+)\s*=", re.MULTILINE)
 
 
 def index_range(src, expr):
@@ -839,7 +839,7 @@ def index_range(src, expr):
     for name, e in INDEX_DEF.findall(src):
         defs.setdefault(name, []).append(e)
     float_defs = dict(
-        re.findall(r"^\s*float\s+(_\d+)\s*=\s*as_type<float>\(([\w.]+)\);", src, re.M)
+        re.findall(r"^\s*float\s+(_\d+)\s*=\s*as_type<float>\(([\w.]+)\);", src, re.MULTILINE)
     )  # a bit-cast of a builtin into a float temporary keeps its bits
     import ast as _ast  # here, so the reflection tests can lift this function alone (test_dmsh_reflect.py builder_unfillable)
 

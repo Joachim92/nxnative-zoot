@@ -11,7 +11,7 @@ from pathlib import Path
 
 source = Path(__file__).resolve().parents[1] / "tools/dmsh_build.py"
 sys.path.insert(0, str(source.parent))
-from dmsh_chain import SPIRV_CROSS  # noqa: E402
+from dmsh_chain import SPIRV_CROSS
 
 tree = ast.parse(source.read_text())
 nodes = [

@@ -131,7 +131,7 @@ def host_hooks(host, forced=True):
             re.findall(
                 r"^VKB?\((vk\w+),",
                 open(f, encoding="utf-8", errors="replace").read(),
-                re.M,
+                re.MULTILINE,
             )
         )
     return hooks

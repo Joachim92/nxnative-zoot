@@ -138,13 +138,12 @@ class CleanTest(unittest.TestCase):
             cmc.subprocess,
             "run",
             return_value=mock.Mock(returncode=1, stdout="", stderr="no"),
-        ):
-            with tempfile.TemporaryDirectory() as td:
-                folder(Path(td), "gpuarchiver-aaaaaa", NOW - 5 * 3600)
-                self.assertRaises(
-                    OSError, cmc.clean, td, now=NOW
-                )  # nothing is removed without the process list
-                self.assertTrue((Path(td) / "gpuarchiver-aaaaaa").exists())
+        ), tempfile.TemporaryDirectory() as td:
+            folder(Path(td), "gpuarchiver-aaaaaa", NOW - 5 * 3600)
+            self.assertRaises(
+                OSError, cmc.clean, td, now=NOW
+            )  # nothing is removed without the process list
+            self.assertTrue((Path(td) / "gpuarchiver-aaaaaa").exists())
 
 
 if __name__ == "__main__":

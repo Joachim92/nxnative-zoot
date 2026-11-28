@@ -32,14 +32,14 @@ static inline bool dm_alpha_pass(float a, constant dm_alpha_state& s)
 def _colour0(
     msl, struct
 ):  # (type, name, its function constant or None) of each of the output struct's colour 0 members with four components, a float or integer bits
-    st = re.search(r"struct %s\s*\{(.*?)\};" % struct, msl, re.S)
+    st = re.search(r"struct %s\s*\{(.*?)\};" % struct, msl, re.DOTALL)
     return (
         [
             (ty, nm, fc or None)
             for ty, nm, fc in re.findall(
                 r"^\s*(float4|half4|uint4)\s+(\w+)\s*\[\[color\(0\)(?:, index\(0\))?(?:, function_constant\((\w+)\))?\]\];",
                 st.group(1),
-                re.M,
+                re.MULTILINE,
             )
         ]
         if st
@@ -48,7 +48,7 @@ def _colour0(
 
 
 def refused(msl):
-    st = re.search(r"struct main0_out\s*\{(.*?)\};", msl, re.S)
+    st = re.search(r"struct main0_out\s*\{(.*?)\};", msl, re.DOTALL)
     if not st:
         return "no colour output"
     if (

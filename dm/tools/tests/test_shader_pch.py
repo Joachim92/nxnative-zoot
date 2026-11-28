@@ -15,8 +15,8 @@ from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "dm/gfx/tools"))
-import dmsh_chain  # noqa: E402
-import dmsh_pch  # noqa: E402
+import dmsh_chain
+import dmsh_pch
 
 TREE = ast.parse((REPO / "dm/gfx/tools/dmsh_build.py").read_text())
 DEPTH = next(

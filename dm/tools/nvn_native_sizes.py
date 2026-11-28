@@ -17,7 +17,7 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import nso  # noqa: E402
+import nso
 
 IB, IND, VB, UB, SB, FRAG = 0x10000, 0x18000, 0x20000, 0x30000, 0x40000, 1
 # Calls, as host tests make them: entry point (without the CommandBuffer prefix) and arguments; 'P:<kind>' is a pointer to data the runner places (ptr below)

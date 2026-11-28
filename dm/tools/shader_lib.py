@@ -44,7 +44,7 @@ PULLING, PULLING_LEFT_OUT = (
 
 def folder_of(lib):
     s = os.fspath(lib)
-    return s[:-4] if s.endswith(".img") else s
+    return s.removesuffix(".img")
 
 
 def image_of(lib):
@@ -108,7 +108,7 @@ def write(files, dst):
     """files: {name: path to read (a romfs path may name a file inside an image), the bytes, or a function returning them (read only when its file is written: dmsh_build.py's outputs staged in the
     shader cache, so that no library is held in memory whole)} → the image dst, by way of dst.part. A stopped write leaves only the .part, and an image is whole or absent"""
     part = dst + ".part"
-    names = sorted((n.encode() for n in files))
+    names = sorted(n.encode() for n in files)
     ents, off = [], romfs.HEAD.size
     with builtins.open(part, "wb") as out:
         out.write(b"\0" * off)

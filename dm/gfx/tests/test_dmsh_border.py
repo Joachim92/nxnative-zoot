@@ -1,7 +1,6 @@
 """Border colours Metal has no sampler state for (dmsh_rewrite.py border_emu): the rewrite of a shader's samples, the reflection of the twins and the block, the readable-tile variant
 of a rewritten shader, the compile on both platforms, and with DM_TEST_BORDER (the t_border executable) the samples on the GPU."""
 
-import ast
 import os
 import re
 import shutil
@@ -13,11 +12,10 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
-import dmsh_abi as abi  # noqa: E402
-import dmsh_fetch  # noqa: E402
-import dmsh_geometry  # noqa: E402
-from dmsh_reflect import reflect  # noqa: E402
-from dmsh_rewrite import border_emu  # noqa: E402
+import dmsh_abi as abi
+import dmsh_fetch
+from dmsh_reflect import reflect
+from dmsh_rewrite import border_emu
 
 HEAD = "#include <metal_stdlib>\n#include <simd/simd.h>\n\nusing namespace metal;\n\n"
 # Tears of the Kingdom's ff9def5b3c418851 as spirv-cross writes it, cut down: a uniform segment, the bend map and its sampler
@@ -107,10 +105,10 @@ fragment main0_out main0(constant spvDescriptorSetBuffer0& spvDescriptorSet0 [[b
 
 
 def members(msl):
-    body = re.search(r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};", msl, re.S).group(1)
+    body = re.search(r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};", msl, re.DOTALL).group(1)
     return [
         (m.group(1), m.group(2), int(m.group(3)))
-        for m in re.finditer(r"^\s*(.+?)\s+(\w+)\s*\[\[id\((\d+)\)\]\];", body, re.M)
+        for m in re.finditer(r"^\s*(.+?)\s+(\w+)\s*\[\[id\((\d+)\)\]\];", body, re.MULTILINE)
     ]
 
 
@@ -180,7 +178,7 @@ class Rewrite(unittest.TestCase):
 
     def test_members_follow_an_attributed_member(self):
         body = re.search(
-            r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};", border_emu(INTEGER), re.S
+            r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};", border_emu(INTEGER), re.DOTALL
         ).group(1)
         self.assertIn(
             "sampler fp_t_tcb_9Smplr" + abi.BORDER_TWIN + " [[id(5)]];",

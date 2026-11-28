@@ -24,13 +24,13 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[3]
 TOOLS = REPO / "dm/gfx/tools"
 sys.path.insert(0, str(TOOLS))
-import dmsh_chain  # noqa: E402
-import dmsh_mtlcache  # noqa: E402
-import shader_cache  # noqa: E402
+import dmsh_chain
+import dmsh_mtlcache
+import shader_cache
 
 sys.path.insert(0, str(REPO / "dm/tools"))
-import romfs  # noqa: E402
-import shader_lib  # noqa: E402
+import romfs
+import shader_lib
 
 spec = importlib.util.spec_from_file_location(
     "nsp_toolchain_cache", REPO / "scripts/build_ipa_from_nup.py"

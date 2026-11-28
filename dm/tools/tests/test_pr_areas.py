@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import pr_areas  # noqa: E402
+import pr_areas
 
 BOTW = "01007EF00011E000"
 REPO = Path(__file__).resolve().parents[3]
@@ -77,7 +77,7 @@ class CommitAreas(unittest.TestCase):
         text = (REPO / "docs/agents/06-dev-loop.md").read_text(encoding="utf-8")
         section = text.split("## 8. Commit messages", 1)[1].split("\n## ", 1)[0]
         self.assertCountEqual(
-            re.findall(r"^ *\| `([a-z]+)` \|", section, re.M), pr_areas.COMMIT_AREAS
+            re.findall(r"^ *\| `([a-z]+)` \|", section, re.MULTILINE), pr_areas.COMMIT_AREAS
         )
 
 

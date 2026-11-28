@@ -19,8 +19,8 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "dm/tools"))
 sys.path.insert(0, str(REPO / "dm/games"))
-import docs_patches  # noqa: E402
-import game  # noqa: E402
+import docs_patches
+import game
 
 FILES = [REPO / "dm/tools/sdk_patches.py"] + sorted(
     (REPO / "dm/games").glob("*/patches.py")

@@ -3,7 +3,6 @@ becomes one, and a real barrier (BAR.SYNC: threadgroup_barrier(mem_flags::mem_th
 Adapted from uncraftablexd's test in the PRAGMATA bring-up (PR #1407)."""
 
 import os
-import re
 import shutil
 import subprocess
 import sys

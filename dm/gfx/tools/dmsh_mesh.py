@@ -44,7 +44,7 @@ _SCALAR = {"float": 4, "int": 4, "uint": 4, "half": 2, "short": 2, "ushort": 2}
 def out_bytes(src):
     """The bytes of one vertex the mesh writes: the members of main0_out, packed as Metal counts
     the mesh output (Donkey Kong Bananza: 24 float4 and the position, 388 bytes, with the point size)."""
-    m = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.S)
+    m = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.DOTALL)
     if not m:
         raise ValueError("mesh: no main0_out")
     n = 0

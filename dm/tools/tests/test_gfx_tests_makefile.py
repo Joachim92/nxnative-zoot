@@ -16,18 +16,18 @@ def makefile():
 
 
 def rules():  # the test binaries the Makefile has build rules for
-    return set(re.findall(r"^(t_[a-z0-9_]+):", makefile(), re.M))
+    return set(re.findall(r"^(t_[a-z0-9_]+):", makefile(), re.MULTILINE))
 
 
 def built():  # every binary the Makefile compiles from a source here: the tests and the tools beside them (nvn_replay)
     return (
-        set(re.findall(r"^([a-z][a-z0-9_]*):\s*\S+\.[cm]\b", makefile(), re.M))
+        set(re.findall(r"^([a-z][a-z0-9_]*):\s*\S+\.[cm]\b", makefile(), re.MULTILINE))
         | rules()
     )
 
 
 def not_run():
-    m = re.search(r"^NOT_RUN\s*=\s*(.*)$", makefile(), re.M)
+    m = re.search(r"^NOT_RUN\s*=\s*(.*)$", makefile(), re.MULTILINE)
     return m.group(1).split() if m else []
 
 

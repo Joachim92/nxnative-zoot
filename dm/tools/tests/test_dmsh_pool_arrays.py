@@ -9,8 +9,8 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[2] / "gfx/tools"
 sys.path.insert(0, str(TOOLS))
-import dmsh_abi as abi  # noqa: E402
-import dmsh_reflect  # noqa: E402
+import dmsh_abi as abi
+import dmsh_reflect
 
 NS = vars(dmsh_reflect)
 MSL = """struct spvDescriptorSetBuffer0

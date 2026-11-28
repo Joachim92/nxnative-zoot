@@ -531,9 +531,8 @@ class DeriveProfile(Base):
         before = p.read_bytes()
         with mock.patch.object(
             nsp.os, "replace", side_effect=OSError("interrupted replace")
-        ):
-            with self.assertRaisesRegex(OSError, "interrupted replace"):
-                self.derive(ver="v131072")
+        ), self.assertRaisesRegex(OSError, "interrupted replace"):
+            self.derive(ver="v131072")
         self.assertEqual(p.read_bytes(), before)
 
     def test_set_keys_replace_failure_preserves_original(self):
@@ -542,13 +541,12 @@ class DeriveProfile(Base):
         before = g.table("game.tsv").read_bytes()
         with mock.patch.object(
             nsp.os, "replace", side_effect=OSError("interrupted replace")
-        ):
-            with self.assertRaisesRegex(OSError, "interrupted replace"):
-                nsp.set_keys(
-                    g,
-                    {"mem_used": ("0x4800000", "rewritten modules")},
-                    "After the rewrite",
-                )
+        ), self.assertRaisesRegex(OSError, "interrupted replace"):
+            nsp.set_keys(
+                g,
+                {"mem_used": ("0x4800000", "rewritten modules")},
+                "After the rewrite",
+            )
         self.assertEqual(g.table("game.tsv").read_bytes(), before)
         self.assertEqual(
             sorted(
@@ -577,12 +575,11 @@ class DeriveProfile(Base):
             mock.patch.object(nsp.pg, "heap_signals", return_value={}),
             mock.patch.object(
                 nsp.os, "replace", side_effect=OSError("interrupted replace")
-            ),
+            ),self.assertRaisesRegex(OSError, "interrupted replace")
         ):
-            with self.assertRaisesRegex(OSError, "interrupted replace"):
-                nsp.heap_check(
-                    REPO, self.ex, self.tmp / "patched", self.tmp / "work", {}, logs, g
-                )
+            nsp.heap_check(
+                REPO, self.ex, self.tmp / "patched", self.tmp / "work", {}, logs, g
+            )
         self.assertEqual(g.table("game.tsv").read_bytes(), before)
 
     def test_heap_check_runs_on_the_profiles_alias_region(
@@ -926,10 +923,9 @@ class DeriveProfile(Base):
             mock.patch.object(nsp, "decompress_nsz", return_value=fam),
             mock.patch.object(
                 nsp, "nsp_versions", side_effect=RuntimeError("profile selected")
-            ),
+            ),self.assertRaisesRegex(RuntimeError, "profile selected")
         ):
-            with self.assertRaisesRegex(RuntimeError, "profile selected"):
-                nsp.main(args)
+            nsp.main(args)
         self.assertFalse(key.exists())
         self.derive()
         self.assertFalse(game.Game(self.pdir).values("mem_alias"))
@@ -2095,7 +2091,6 @@ class GlslcCapture(Base):
             cap = Path(henv["DM_GLSLC_CAPTURE"])
             cap.mkdir(parents=True)
             (cap / "0123456789abcdef.glslc").write_bytes(out)
-            return None
 
         with (
             mock.patch.object(nsp, "build_mac_host"),

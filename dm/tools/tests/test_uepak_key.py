@@ -162,11 +162,10 @@ class KeySearch(unittest.TestCase):
         pak(p, self.key)
         with patch.object(
             uepak, "nso_image", return_value=(bytes(0x3000), 0x1000, 0x3000)
+        ), self.assertRaisesRegex(
+            ValueError, f"{p}: the index is encrypted and no key in main"
         ):
-            with self.assertRaisesRegex(
-                ValueError, f"{p}: the index is encrypted and no key in main"
-            ):
-                uepak.Keys(["base", "update"])(str(p))
+            uepak.Keys(["base", "update"])(str(p))
 
 
 if __name__ == "__main__":

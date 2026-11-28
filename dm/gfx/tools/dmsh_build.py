@@ -254,9 +254,9 @@ def shader_key(key, name, rec):
     """The per-shader cache key. It covers the profile's build keys and the shader's pairs; a vertex shader with pairs also takes its pixel shaders' keys (pair_keyed), since vs_pad reads their
     MSL. Before, these were only in the chain version, so a build after changing only them hit the old entries and filed them under the new version (with an empty DMSH_CAS as the workaround)"""
     pc = (
-        dmsh_facts.row(key, FACTS[key]).encode() if key in FACTS else "missing".encode()
+        dmsh_facts.row(key, FACTS[key]).encode() if key in FACTS else b"missing"
     )
-    map_row = MAP_ROWS.get(key, "missing".encode()) + MAP_CONFLICT_ROWS.get(key, b"")
+    map_row = MAP_ROWS.get(key, b"missing") + MAP_CONFLICT_ROWS.get(key, b"")
     payload = (
         b"record\0"
         + rec
@@ -1000,7 +1000,7 @@ def vs_tf(src, tf, geometry=False):
     Geometry readers gather the ordered, decomposed primitive indices before
     reading their outputs. Their capture index remains linear, so duplicated
     strip vertices occupy distinct feedback records."""
-    m = re.search(r"\bvertex\s+main0_out\s+main0\s*\((.*?)\)\s*\{", src, re.S)
+    m = re.search(r"\bvertex\s+main0_out\s+main0\s*\((.*?)\)\s*\{", src, re.DOTALL)
     if not m:
         sys.exit(
             "[RED] vertex shader without a main0 main function, cannot add the transform feedback entry point"
@@ -1013,7 +1013,7 @@ def vs_tf(src, tf, geometry=False):
     vid = vm.group(1) if vm else "dm_vid"
     im = re.search(r"uint\s+(\w+)\s*\[\[instance_id\]\]", params)
     iid = im.group(1) if im else "dm_iid"
-    st = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.S)
+    st = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.DOTALL)
     names = {
         int(l): nm
         for nm, l in re.findall(

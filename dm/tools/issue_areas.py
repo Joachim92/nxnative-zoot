@@ -63,7 +63,7 @@ def ids_in(text):
 
 
 def field(body, heading):  # the answer under a form's heading
-    m = re.search(rf"^### {re.escape(heading)}\s*\n+(.+)", body, re.M)
+    m = re.search(rf"^### {re.escape(heading)}\s*\n+(.+)", body, re.MULTILINE)
     return m.group(1) if m else ""
 
 
@@ -103,10 +103,10 @@ def games(title, body, names):
 
 def kind(title, body):
     for heading, name in FORMS.items():
-        if re.search(rf"^### {re.escape(heading)}\s*$", body, re.M):
+        if re.search(rf"^### {re.escape(heading)}\s*$", body, re.MULTILINE):
             return name
     for name, rx in TITLE_KINDS.items():
-        if re.match(rx, title.strip(), re.I):
+        if re.match(rx, title.strip(), re.IGNORECASE):
             return name
     return None
 
@@ -115,8 +115,8 @@ def labels(title, body, root):
     built = field(body, "How it was built and run")
     out, names = {}, pr_areas.game_names(root)
     for area, rx in WORDS.items():
-        if re.search(rx, title, re.I | re.A) or (
-            area in ("ios", "mac") and re.search(rx, built, re.I | re.A)
+        if re.search(rx, title, re.IGNORECASE | re.ASCII) or (
+            area in ("ios", "mac") and re.search(rx, built, re.IGNORECASE | re.ASCII)
         ):
             out[area] = AREA_LABELS[area]
     if name := kind(title, body):

@@ -10,8 +10,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-import dmsh_abi as abi  # noqa: E402
-from dmsh_wide import wide_loads  # noqa: E402
+import dmsh_abi as abi
+from dmsh_wide import wide_loads
 
 # Splatoon Raiders' Hoian_UBER (3e5a302ac52b73bf) as spirv-cross writes it, cut down: one light's words from fp_s3 at 80 * index + 16 .. 44, a written buffer,
 # and words in two blocks
@@ -113,7 +113,7 @@ def bounded(src):
         r"^( *)(\w+ _\d+ = )(.*?)\(\*spvDescriptorSet0\.fp_s3\)\._m0\[int\((_\d+)\)\](.*)$",
         one,
         src,
-        flags=re.M,
+        flags=re.MULTILINE,
     )
 
 

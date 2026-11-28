@@ -1,6 +1,5 @@
 """Synthetic geometry lowering, compiler and optional native GPU regressions."""
 
-import ast
 import json
 import os
 import re

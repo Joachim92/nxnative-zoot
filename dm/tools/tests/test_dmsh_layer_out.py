@@ -9,7 +9,7 @@ from typing import Any
 
 TOOLS = Path(__file__).resolve().parents[3] / "dm/gfx/tools"
 sys.path.insert(0, str(TOOLS))
-import dmsh_entry  # noqa: E402
+import dmsh_entry
 
 ns: dict[str, Any] = dict(vars(dmsh_entry))
 layer_out, vs_layer, vs_layer_entry, vs_depth = (

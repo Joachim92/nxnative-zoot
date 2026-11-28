@@ -161,7 +161,7 @@ def min_os(
     host,
 ):  # the host's deployment target (LC_BUILD_VERSION minos): the launcher is built for the same and Info.plist says it
     m = re.search(
-        r"cmd LC_BUILD_VERSION.*?minos (\S+)", run(["otool", "-l", host]), re.S
+        r"cmd LC_BUILD_VERSION.*?minos (\S+)", run(["otool", "-l", host]), re.DOTALL
     )
     return m.group(1) if m else "14.0"
 
