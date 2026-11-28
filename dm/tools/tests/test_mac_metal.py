@@ -14,7 +14,9 @@ import dmsh_chain
 class MacMetal(unittest.TestCase):
     def test_command(self):
         mac_min = re.search(
-            r"^MACOS_MIN := (\S+)", (REPO / "dm/mac/min_os.mk").read_text(), re.MULTILINE
+            r"^MACOS_MIN := (\S+)",
+            (REPO / "dm/mac/min_os.mk").read_text(),
+            re.MULTILINE,
         )
         assert mac_min is not None
         self.assertEqual(

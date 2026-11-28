@@ -253,9 +253,7 @@ PROFILE_ROWS = dmsh_chain.profile_rows(GAME)
 def shader_key(key, name, rec):
     """The per-shader cache key. It covers the profile's build keys and the shader's pairs; a vertex shader with pairs also takes its pixel shaders' keys (pair_keyed), since vs_pad reads their
     MSL. Before, these were only in the chain version, so a build after changing only them hit the old entries and filed them under the new version (with an empty DMSH_CAS as the workaround)"""
-    pc = (
-        dmsh_facts.row(key, FACTS[key]).encode() if key in FACTS else b"missing"
-    )
+    pc = dmsh_facts.row(key, FACTS[key]).encode() if key in FACTS else b"missing"
     map_row = MAP_ROWS.get(key, b"missing") + MAP_CONFLICT_ROWS.get(key, b"")
     payload = (
         b"record\0"

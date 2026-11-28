@@ -449,7 +449,8 @@ class TranslatorKey(
                 toolchain=lambda repo, env=None: (),
                 shader_profile_key=lambda *a: ("shader inputs", g.id, "digest"),
             ),
-            mock.patch.object(nsp.shader_cache, "adopt"),self.assertRaises(self.Keyed)
+            mock.patch.object(nsp.shader_cache, "adopt"),
+            self.assertRaises(self.Keyed),
         ):
             nsp.build_shaders(
                 sys.executable,

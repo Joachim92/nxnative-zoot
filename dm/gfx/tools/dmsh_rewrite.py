@@ -1224,7 +1224,9 @@ def blend_zero(msl):
         [
             (nm, int(c))
             for ty, nm, c in re.findall(
-                r"^\s*(\w+)\s+(\w+)\s*\[\[color\((\d+)\)\]\];", st.group(1), re.MULTILINE
+                r"^\s*(\w+)\s+(\w+)\s*\[\[color\((\d+)\)\]\];",
+                st.group(1),
+                re.MULTILINE,
             )
             if ty == "float4"
         ]

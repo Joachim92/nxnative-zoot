@@ -24,7 +24,9 @@ def ref_files():
     return [
         REF / m
         for m in re.findall(
-            r"^\| \[[^\]]+\]\(([a-z-]+\.md)\)", (REF / "README.md").read_text(), re.MULTILINE
+            r"^\| \[[^\]]+\]\(([a-z-]+\.md)\)",
+            (REF / "README.md").read_text(),
+            re.MULTILINE,
         )
     ]
 

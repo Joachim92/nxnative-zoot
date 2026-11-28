@@ -1,4 +1,3 @@
-
 # OpenGL games' GLSL shaders → one Metal library + a table for the host's GL layer (dm/gfx/gl/hle_gl.m). Digimon Story Cyber Sleuth: Complete Edition renders with
 # NVIDIA's desktop GL through EGL and compiles GLSL ES 3.20 source at run time (glShaderSource / glCompileShader); the host finds each shader again by the hash of its source.
 # Sources, all searched in every input path:
@@ -219,7 +218,10 @@ def uni_members(refl, ms, prefix, base, f, bools):
 # the texture functions stay for fixups(), which renames them after preprocessing (a macro could hide one)
 def es100(t, stage):
     t = re.sub(
-        r"^[ \t]*precision[ \t]+\w+[ \t]+\w+[ \t]*;\r?[ \t]*\r?\n", "", t, flags=re.MULTILINE
+        r"^[ \t]*precision[ \t]+\w+[ \t]+\w+[ \t]*;\r?[ \t]*\r?\n",
+        "",
+        t,
+        flags=re.MULTILINE,
     )
     t = re.sub(r"\b(?:lowp|mediump|highp)\b[ \t]*", "", t)
     t = re.sub(r"\battribute\b", "in", t)

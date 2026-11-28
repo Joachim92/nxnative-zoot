@@ -134,11 +134,14 @@ class CleanTest(unittest.TestCase):
             return_value=mock.Mock(returncode=0, stdout=out, stderr=""),
         ):
             self.assertEqual(cmc.host_starts(NOW), [NOW - 291])
-        with mock.patch.object(
-            cmc.subprocess,
-            "run",
-            return_value=mock.Mock(returncode=1, stdout="", stderr="no"),
-        ), tempfile.TemporaryDirectory() as td:
+        with (
+            mock.patch.object(
+                cmc.subprocess,
+                "run",
+                return_value=mock.Mock(returncode=1, stdout="", stderr="no"),
+            ),
+            tempfile.TemporaryDirectory() as td,
+        ):
             folder(Path(td), "gpuarchiver-aaaaaa", NOW - 5 * 3600)
             self.assertRaises(
                 OSError, cmc.clean, td, now=NOW

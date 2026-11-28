@@ -105,10 +105,14 @@ fragment main0_out main0(constant spvDescriptorSetBuffer0& spvDescriptorSet0 [[b
 
 
 def members(msl):
-    body = re.search(r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};", msl, re.DOTALL).group(1)
+    body = re.search(
+        r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};", msl, re.DOTALL
+    ).group(1)
     return [
         (m.group(1), m.group(2), int(m.group(3)))
-        for m in re.finditer(r"^\s*(.+?)\s+(\w+)\s*\[\[id\((\d+)\)\]\];", body, re.MULTILINE)
+        for m in re.finditer(
+            r"^\s*(.+?)\s+(\w+)\s*\[\[id\((\d+)\)\]\];", body, re.MULTILINE
+        )
     ]
 
 
@@ -178,7 +182,9 @@ class Rewrite(unittest.TestCase):
 
     def test_members_follow_an_attributed_member(self):
         body = re.search(
-            r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};", border_emu(INTEGER), re.DOTALL
+            r"struct spvDescriptorSetBuffer0\s*\{(.*?)\};",
+            border_emu(INTEGER),
+            re.DOTALL,
         ).group(1)
         self.assertIn(
             "sampler fp_t_tcb_9Smplr" + abi.BORDER_TWIN + " [[id(5)]];",

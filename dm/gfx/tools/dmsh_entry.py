@@ -278,7 +278,9 @@ def fs_uint(src):
     st = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.DOTALL)
     if not m or not st:
         return None
-    mem = re.findall(r"^\s*(\w+)\s+(\w+)\s*(\[\[[^\]]*\]\])?;", st.group(1), re.MULTILINE)
+    mem = re.findall(
+        r"^\s*(\w+)\s+(\w+)\s*(\[\[[^\]]*\]\])?;", st.group(1), re.MULTILINE
+    )
     cols = {nm: ty for ty, nm, at in mem if "color(" in at and ty.startswith("float")}
     # main0_u is right for any pixel shader; only those that look like integer writers get one (the library stays small, and a shader with none still names itself in the host's red
     # line): an output from integer bits, directly or through a float local that holds them (PRAGMATA's visibility shaders write float _439 = as_type<float>(int(gl_PrimitiveID)) into an
@@ -326,7 +328,9 @@ def uint_entry(src):
         e = None
     if not e or not st:
         return None
-    mem = re.findall(r"^\s*(\w+)\s+(\w+)\s*(\[\[[^\]]*\]\])?;", st.group(1), re.MULTILINE)
+    mem = re.findall(
+        r"^\s*(\w+)\s+(\w+)\s*(\[\[[^\]]*\]\])?;", st.group(1), re.MULTILINE
+    )
     cols = {nm: ty for ty, nm, at in mem if "color(" in at and ty.startswith("float")}
     uty = lambda ty: "u" + ty.replace("float", "int")  # float4 → uint4, float → uint
     col = {
@@ -383,7 +387,9 @@ def fs_dual(src):
         e = None
     if not e:
         return None
-    mem = re.findall(r"^\s*(\w+)\s+(\w+)\s*(\[\[[^\]]*\]\])?;", st.group(1), re.MULTILINE)
+    mem = re.findall(
+        r"^\s*(\w+)\s+(\w+)\s*(\[\[[^\]]*\]\])?;", st.group(1), re.MULTILINE
+    )
     if sorted(at for _, _, at in mem if "color(" in at) != [
         "[[color(0)]]",
         "[[color(1)]]",

@@ -379,7 +379,9 @@ def changed_functions(rng, root=REPO):
         )
         fns = functions(f, new.stdout) if new and new.returncode == 0 else []
         lines = set()  # every line a hunk adds or changes; a pure deletion (+c,0) is after line c, inside the function around it
-        for m in re.finditer(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", diff, re.MULTILINE):
+        for m in re.finditer(
+            r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", diff, re.MULTILINE
+        ):
             c, n = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
             lines.update(range(c, c + n) if n else (max(c, 1),))
         if not fns:

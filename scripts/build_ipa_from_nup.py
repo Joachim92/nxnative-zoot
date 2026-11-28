@@ -808,7 +808,7 @@ def find_nx_extract(repo, env):
             env=env,
             timeout=60,
             errors="replace",
-            check=True
+            check=True,
         )
     except (OSError, subprocess.SubprocessError) as e:
         raise BuildError(f"nx_extract does not start ({e}): {nx}") from e
@@ -1129,7 +1129,7 @@ def nsz_command(env):
                 errors="replace",
                 timeout=60,
                 env=env,
-                check=True
+                check=True,
             )
         except (OSError, subprocess.SubprocessError) as e:
             failures.append(f"{exe}: --help failed ({e})")
@@ -2448,7 +2448,7 @@ def check_prereqs(
         capture_output=True,
         text=True,
         env=env,
-        check=True
+        check=True,
     )  # Xcode 26 and later install the Metal toolchain separately
     if mtl.returncode:
         raise BuildError(
@@ -2475,7 +2475,7 @@ def check_ios_sdk(
             capture_output=True,
             text=True,
             env=env,
-            check=True
+            check=True,
         ).returncode
         == 0
     ):
@@ -2503,7 +2503,7 @@ def check_translator(xlate, env):
             env=env,
             timeout=60,
             errors="replace",
-            check=True
+            check=True,
         )
     except (OSError, subprocess.SubprocessError) as e:
         raise BuildError(f"the shader translator does not start ({e}): {xlate}") from e
@@ -2525,7 +2525,10 @@ def check_native_python():
     if (
         sys.platform != "darwin"
         or subprocess.run(
-            ["sysctl", "-n", "sysctl.proc_translated"], capture_output=True, text=True, check=True
+            ["sysctl", "-n", "sysctl.proc_translated"],
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.strip()
         != "1"
     ):
@@ -3286,7 +3289,10 @@ def glslc_done(
 def apple_silicon():  # hw.optional.arm64 is 1 on Apple silicon (for a Python under Rosetta too); an Intel Mac has no such key
     return (
         subprocess.run(
-            ["sysctl", "-n", "hw.optional.arm64"], capture_output=True, text=True, check=True
+            ["sysctl", "-n", "hw.optional.arm64"],
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.strip()
         == "1"
     )
@@ -3353,7 +3359,7 @@ def build_mac_host(repo, out, env, logs, g):
         cwd=host,
         capture_output=True,
         text=True,
-        check=True
+        check=True,
     )
     cmd = [
         l
@@ -3706,7 +3712,9 @@ def decode_ue_shaders(repo, dirs, pkg_ver, patched, work, env, logs, g):
                 PROG.end(ok=False)
                 with log.open(errors="replace") as log_file:
                     tail = collections.deque(log_file, maxlen=20)
-                PROG.say(f"---- last lines of {log} ----\n" + "".join(tail).rstrip("\n"))
+                PROG.say(
+                    f"---- last lines of {log} ----\n" + "".join(tail).rstrip("\n")
+                )
                 raise BuildError(
                     f"the Oodle decode run stopped with exit {rc} (host output: {log})"
                 )
@@ -4074,7 +4082,7 @@ def chain_header(py, repo, env, logs):
         env=env,
         capture_output=True,
         text=True,
-        check=True
+        check=True,
     )
     if r.returncode or not r.stdout.split():
         raise BuildError(
@@ -5029,7 +5037,7 @@ def shader_profile_key(py, repo, env, g):
         env=env,
         capture_output=True,
         text=True,
-        check=True
+        check=True,
     )
     words = r.stdout.split() if r.returncode == 0 else []
     if words:
@@ -5070,7 +5078,7 @@ def stale_shaders(py, repo, env, lib_dirs, chain, g):
         env=env,
         capture_output=True,
         text=True,
-        check=True
+        check=True,
     )
     new = r.stdout.split()[-1] if r.returncode == 0 and r.stdout.split() else None
     for d in cached:
@@ -5276,7 +5284,9 @@ def build_shaders(
         f"{sum(1 for _ in shader_lib.view(sh / 'cache' / f'b-{chain}').glob('*_b.metallib'))} Mac shader libraries kept for the Mac run command ({sh / 'cache' / f'b-{chain}'})"
     )
     t = log.read_text(errors="replace")
-    if own := re.search(r"^note: (built with this Mac\'s compilers.*)$", t, re.MULTILINE):
+    if own := re.search(
+        r"^note: (built with this Mac\'s compilers.*)$", t, re.MULTILINE
+    ):
         say(own.group(1))
     if lost := re.search(r"^\[RED\] lost without failing: .*$", t, re.MULTILINE):
         say(
@@ -5330,7 +5340,7 @@ def check_metal(py, repo, env):
         text=True,
         env=env,
         errors="replace",
-        check=True
+        check=True,
     )
     if r.returncode == 0:
         return
@@ -5358,7 +5368,7 @@ def shader_regressions(py, repo, lib_dir, chain, logs):
         capture_output=True,
         text=True,
         errors="replace",
-        check=True
+        check=True,
     )
     log.write_text(r.stdout + r.stderr)
     if r.returncode == 0:
@@ -5865,7 +5875,10 @@ def mac_prebake(py, repo, work, msl, g, host, pso, env, logs):
         if (work / f"pso/mac-work/key.{arch}").is_file()
         else "",
         subprocess.run(
-            ["sysctl", "-n", "kern.osversion"], capture_output=True, text=True, check=True
+            ["sysctl", "-n", "kern.osversion"],
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout,
     ):
         digest.update(part if isinstance(part, bytes) else str(part).encode())

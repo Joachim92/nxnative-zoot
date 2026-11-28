@@ -305,7 +305,10 @@ if BUILD_ID not in PATCHES["CUTS"]:
             for bid, disp, n in known:
                 f.write(f"registered\t{bid}\t{disp}\t{n}\n")
             for kind, got in (("patch", outcomes), ("sdk", sdk_outcomes)):
-                f.writelines(f"{kind}\t{name}\t{','.join(f'{o:#x}' for o in offs) if offs else '-'}\t{why}\n" for name, offs, why in got)
+                f.writelines(
+                    f"{kind}\t{name}\t{','.join(f'{o:#x}' for o in offs) if offs else '-'}\t{why}\n"
+                    for name, offs, why in got
+                )
 # the frame step of a main with no FRAME_STEP of its build, placed by the function it patches (MATCH_FRAME_STEP), found before any cut changes the image
 FS_MATCH = None
 if NAME == "main" and BUILD_ID not in PATCHES["FRAME_STEP"]:
@@ -4609,25 +4612,28 @@ import hashlib
 with (
     open(os.path.join(outdir, "build_src.sha256"), "w") as f
 ):  # the same for every module: the rewriter and every patch file, by path from dm/tools
-    f.writelines(hashlib.sha256(open(src_, "rb").read()).hexdigest()
-            + f"  {os.path.relpath(os.path.abspath(src_), os.path.dirname(os.path.abspath(__file__)))}\n" for src_ in (
-        os.path.abspath(__file__),
-        nso.__file__,
-        nso_code.__file__,
-        nso_asm.__file__,
-        ue_cvar.__file__,
-        ue_malloc.__file__,
-        fps_target.__file__,
-        monolith_fps.__file__,
-        ue_fixed_rate.__file__,
-        unity_fps.__file__,
-        unity_bucket.__file__,
-        ue_region.__file__,
-        ue_ring.__file__,
-        snowdrop_pools.__file__,
-        os.path.join(os.path.dirname(ue_malloc.__file__), "loader_census.py"),
-        *PATCH_FILES,
-    ))
+    f.writelines(
+        hashlib.sha256(open(src_, "rb").read()).hexdigest()
+        + f"  {os.path.relpath(os.path.abspath(src_), os.path.dirname(os.path.abspath(__file__)))}\n"
+        for src_ in (
+            os.path.abspath(__file__),
+            nso.__file__,
+            nso_code.__file__,
+            nso_asm.__file__,
+            ue_cvar.__file__,
+            ue_malloc.__file__,
+            fps_target.__file__,
+            monolith_fps.__file__,
+            ue_fixed_rate.__file__,
+            unity_fps.__file__,
+            unity_bucket.__file__,
+            ue_region.__file__,
+            ue_ring.__file__,
+            snowdrop_pools.__file__,
+            os.path.join(os.path.dirname(ue_malloc.__file__), "loader_census.py"),
+            *PATCH_FILES,
+        )
+    )
 with open(P("fixups.tsv"), "w") as f:
     f.write(
         f"# PATCH_OFF\t{PATCH_OFF:#x}\n# KEY_PAGE_OFF\t{KEY_PAGE_OFF:#x}\n# KEY_PAGE_SIZE\t0x4000\n# TEXT_END\t{TEXT_END:#x}\n# RO_OFF\t{RO_OFF:#x}\n# DATA_OFF\t{DATA_OFF:#x}\n"

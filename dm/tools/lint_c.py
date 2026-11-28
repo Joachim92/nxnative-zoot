@@ -72,7 +72,9 @@ def linted(r):
 # ---------- compile database ----------
 def make_targets(d):
     # every t_* target of a test Makefile (the graphics and host tests), without the sanitizer variants (their sources are the plain tests')
-    ts = re.findall(r"^(t_[a-z0-9_]+):", (REPO / d / "Makefile").read_text(), re.MULTILINE)
+    ts = re.findall(
+        r"^(t_[a-z0-9_]+):", (REPO / d / "Makefile").read_text(), re.MULTILINE
+    )
     return sorted({t for t in ts if not re.search(r"tsan|asan|sanitize", t)})
 
 

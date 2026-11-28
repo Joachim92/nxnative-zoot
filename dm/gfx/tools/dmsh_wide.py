@@ -45,7 +45,8 @@ _LOAD = re.compile(
     r"\(\*spvDescriptorSet0\.(" + _BUF + r")\)\._m0\[int\((" + _IDENT + r")\)\]"
 )
 _RO = re.compile(
-    r"^\s*const device " + _IDENT + r"\* (" + _BUF + r") \[\[id\(\d+\)\]\];", re.MULTILINE
+    r"^\s*const device " + _IDENT + r"\* (" + _BUF + r") \[\[id\(\d+\)\]\];",
+    re.MULTILINE,
 )
 _OP = r"(?:[-+*/%|&^]|<<|>>)?=(?!=)"
 _WRITE = re.compile(

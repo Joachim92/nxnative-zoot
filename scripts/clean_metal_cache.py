@@ -42,7 +42,9 @@ def etime_s(s):  # ps's elapsed time, [[dd-]hh:]mm:ss
 
 def host_starts(now):
     """The start times of the running hosts; an error when ps cannot list the processes, so nothing is removed without knowing"""
-    r = subprocess.run(["ps", "-axo", "etime=,comm="], capture_output=True, text=True, check=True)
+    r = subprocess.run(
+        ["ps", "-axo", "etime=,comm="], capture_output=True, text=True, check=True
+    )
     if r.returncode:
         raise OSError(f"ps failed: {r.stderr.strip()}")
     out = []

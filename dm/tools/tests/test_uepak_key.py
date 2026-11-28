@@ -160,10 +160,13 @@ class KeySearch(unittest.TestCase):
     def test_no_main_holds_the_key(self):
         p = Path(self.tmp.name) / "a.pak"
         pak(p, self.key)
-        with patch.object(
-            uepak, "nso_image", return_value=(bytes(0x3000), 0x1000, 0x3000)
-        ), self.assertRaisesRegex(
-            ValueError, f"{p}: the index is encrypted and no key in main"
+        with (
+            patch.object(
+                uepak, "nso_image", return_value=(bytes(0x3000), 0x1000, 0x3000)
+            ),
+            self.assertRaisesRegex(
+                ValueError, f"{p}: the index is encrypted and no key in main"
+            ),
         ):
             uepak.Keys(["base", "update"])(str(p))
 

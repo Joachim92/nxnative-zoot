@@ -100,7 +100,9 @@ def read_text(path):
 
 def run_out(cmd, timeout=20):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=True)
+        r = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=timeout, check=True
+        )
     except (OSError, subprocess.SubprocessError):
         return ""
     return r.stdout.strip() if r.returncode == 0 else ""
@@ -110,7 +112,10 @@ def read_prefs(bundle_id):
     """the app's saved choices (launcher.* and dataFolder only) from its preferences domain; {} when it has none or defaults is missing"""
     try:
         r = subprocess.run(
-            ["defaults", "export", bundle_id, "-"], capture_output=True, timeout=20, check=True
+            ["defaults", "export", bundle_id, "-"],
+            capture_output=True,
+            timeout=20,
+            check=True,
         )
     except (OSError, subprocess.SubprocessError):
         return {}

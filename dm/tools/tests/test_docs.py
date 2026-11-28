@@ -117,7 +117,9 @@ class GameNotes(unittest.TestCase):
                 (games / g / "README.md").is_file(),
                 f"dm/games/{g} has no README.md (its game note)",
             )
-            if re.search(r"^program_of\t", (games / g / "game.tsv").read_text(), re.MULTILINE):
+            if re.search(
+                r"^program_of\t", (games / g / "game.tsv").read_text(), re.MULTILINE
+            ):
                 continue  # a program of a game of several programs: packed with its first program, whose row it is
             self.assertIn(
                 (g, g),

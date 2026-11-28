@@ -400,7 +400,9 @@ def domain(src, spv, mode):
     md = mode_bits(mode)
     io = spirv_io(spv)
     entry = re.search(
-        r"\[\[ patch\(\w+, \d+\) \]\] vertex main0_out main0\((.*?)\)\s*\{\n", src, re.DOTALL
+        r"\[\[ patch\(\w+, \d+\) \]\] vertex main0_out main0\((.*?)\)\s*\{\n",
+        src,
+        re.DOTALL,
     )
     if not entry:
         raise ValueError("tessellation: domain without a patch vertex entry")
@@ -484,7 +486,9 @@ def domain(src, spv, mode):
         + src[m.end() :]
     )
     entry = re.search(
-        r"\[\[ patch\(\w+, \d+\) \]\] vertex main0_out main0\((.*?)\)\s*\{\n", src, re.DOTALL
+        r"\[\[ patch\(\w+, \d+\) \]\] vertex main0_out main0\((.*?)\)\s*\{\n",
+        src,
+        re.DOTALL,
     )
     o = re.search(r"struct main0_out\s*\{(.*?)\};", src, re.DOTALL)
     pos = (

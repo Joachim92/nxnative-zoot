@@ -265,7 +265,9 @@ def lock_holder(lock):
         pass
     return (
         0
-        if subprocess.run(["pgrep", "-x", "dmhost"], capture_output=True, check=True).returncode
+        if subprocess.run(
+            ["pgrep", "-x", "dmhost"], capture_output=True, check=True
+        ).returncode
         == 0
         else None
     )
@@ -309,7 +311,9 @@ def table(results, keys):
     for label, rs in results.items():
         ok = [r for r in rs if r.get("frames")]
         rows.append(
-            "| " + " | ".join([label, str(len(ok))] + [cell(k, ok) for k in keys]) + " |"
+            "| "
+            + " | ".join([label, str(len(ok))] + [cell(k, ok) for k in keys])
+            + " |"
         )
     return "\n".join(rows)
 

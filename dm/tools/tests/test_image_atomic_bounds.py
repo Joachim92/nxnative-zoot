@@ -65,7 +65,9 @@ def cross(spv, msl):
     source = atomic.check_msl(msl.read_text())
     assert (
         ".atomic_fetch_" in source
-        or re.search(r"<ulong, access::read_write>.*\.atomic_(max|min)\(", source, re.DOTALL)
+        or re.search(
+            r"<ulong, access::read_write>.*\.atomic_(max|min)\(", source, re.DOTALL
+        )
     ) and "access::read_write" in source, msl
     return source
 

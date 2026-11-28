@@ -42,7 +42,12 @@ def program_id(npdm):  # the ACI0 program ID of main.npdm
 
 
 def clone(src, dst):  # an APFS clone on the same volume, else a copy
-    if subprocess.run(["cp", "-c", src, dst], capture_output=True, check=True).returncode != 0:
+    if (
+        subprocess.run(
+            ["cp", "-c", src, dst], capture_output=True, check=True
+        ).returncode
+        != 0
+    ):
         shutil.copy2(src, dst)
 
 

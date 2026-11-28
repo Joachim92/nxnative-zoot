@@ -529,9 +529,12 @@ class DeriveProfile(Base):
         self.derive()
         p = self.pdir / "game.tsv"
         before = p.read_bytes()
-        with mock.patch.object(
-            nsp.os, "replace", side_effect=OSError("interrupted replace")
-        ), self.assertRaisesRegex(OSError, "interrupted replace"):
+        with (
+            mock.patch.object(
+                nsp.os, "replace", side_effect=OSError("interrupted replace")
+            ),
+            self.assertRaisesRegex(OSError, "interrupted replace"),
+        ):
             self.derive(ver="v131072")
         self.assertEqual(p.read_bytes(), before)
 
@@ -539,9 +542,12 @@ class DeriveProfile(Base):
         self.derive()
         g = game.Game(self.pdir)
         before = g.table("game.tsv").read_bytes()
-        with mock.patch.object(
-            nsp.os, "replace", side_effect=OSError("interrupted replace")
-        ), self.assertRaisesRegex(OSError, "interrupted replace"):
+        with (
+            mock.patch.object(
+                nsp.os, "replace", side_effect=OSError("interrupted replace")
+            ),
+            self.assertRaisesRegex(OSError, "interrupted replace"),
+        ):
             nsp.set_keys(
                 g,
                 {"mem_used": ("0x4800000", "rewritten modules")},
@@ -575,7 +581,8 @@ class DeriveProfile(Base):
             mock.patch.object(nsp.pg, "heap_signals", return_value={}),
             mock.patch.object(
                 nsp.os, "replace", side_effect=OSError("interrupted replace")
-            ),self.assertRaisesRegex(OSError, "interrupted replace")
+            ),
+            self.assertRaisesRegex(OSError, "interrupted replace"),
         ):
             nsp.heap_check(
                 REPO, self.ex, self.tmp / "patched", self.tmp / "work", {}, logs, g
@@ -923,7 +930,8 @@ class DeriveProfile(Base):
             mock.patch.object(nsp, "decompress_nsz", return_value=fam),
             mock.patch.object(
                 nsp, "nsp_versions", side_effect=RuntimeError("profile selected")
-            ),self.assertRaisesRegex(RuntimeError, "profile selected")
+            ),
+            self.assertRaisesRegex(RuntimeError, "profile selected"),
         ):
             nsp.main(args)
         self.assertFalse(key.exists())

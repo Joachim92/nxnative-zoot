@@ -78,7 +78,9 @@ def fixups_keys(
         return {}
     return {
         m[1]: m[2].strip()
-        for m in re.finditer(r"^# (\w+)\t(.*)$", path.read_text(encoding="utf-8"), re.MULTILINE)
+        for m in re.finditer(
+            r"^# (\w+)\t(.*)$", path.read_text(encoding="utf-8"), re.MULTILINE
+        )
     }
 
 

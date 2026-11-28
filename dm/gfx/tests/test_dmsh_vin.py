@@ -128,7 +128,10 @@ class ShadowInputs(unittest.TestCase):
     def test_refusals(self):
         self.assertEqual(dmsh_vin.variant(shader(["float4"]))[1], "no integer input")
         no_input = re.sub(
-            r"\nstruct main0_in\n\{\n.*?\n\};\n", "\n", shader(["uint4"]), flags=re.DOTALL
+            r"\nstruct main0_in\n\{\n.*?\n\};\n",
+            "\n",
+            shader(["uint4"]),
+            flags=re.DOTALL,
         ).replace("main0_in in [[stage_in]], ", "")
         self.assertEqual(
             dmsh_vin.variant(no_input), (None, "no integer input")

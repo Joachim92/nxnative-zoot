@@ -554,7 +554,8 @@ class Survey(Base):
             ),
             mock.patch.object(
                 nsp, "package_reader", side_effect=AssertionError("read a package")
-            ),self.assertRaises(Stop)
+            ),
+            self.assertRaises(Stop),
         ):
             nsp.main(nsp.parse_args([str(self.path), "--survey-only"]))
         self.assertEqual(seen["app"], NEW)
@@ -1102,7 +1103,8 @@ class Main(Base):
             ),
             mock.patch.object(
                 nsp, "package_reader", side_effect=AssertionError("read a package")
-            ),self.assertRaises(Stop)
+            ),
+            self.assertRaises(Stop),
         ):
             nsp.main(
                 nsp.parse_args(

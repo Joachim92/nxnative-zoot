@@ -152,7 +152,12 @@ def loads(img, text_end, var):
         if st & 0xFFC0001F != 0xB9000000 | rm:
             continue
         field, base = ((st >> 10) & 0xFFF) * 4, (st >> 5) & 31
-        if field == 0x5C and layout_holds(img, load) or field == 0 and layout_holds(img, load, base):
+        if (
+            field == 0x5C
+            and layout_holds(img, load)
+            or field == 0
+            and layout_holds(img, load, base)
+        ):
             out.append((load, rm))
     return out
 

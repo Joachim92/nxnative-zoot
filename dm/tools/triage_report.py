@@ -677,9 +677,7 @@ def main(argv=None):
         fetch_heads(a.git, a.fetch, [p["number"] for p in data["prs"]])
     git_data = analyse_git(data, a.git, a.main)
     sys.stdout.write(
-        report(
-            data, git_data, triage(data, git_data), datetime.now(UTC), a.limit
-        )
+        report(data, git_data, triage(data, git_data), datetime.now(UTC), a.limit)
     )
 
 

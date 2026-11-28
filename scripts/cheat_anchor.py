@@ -870,7 +870,9 @@ def format_words(words, ins=None, tokens=None):
 
 # ---------- import: an Atmosphère file into anchored cheats ----------
 
-ON_OFF = re.compile(r"^(.*?)(?:\s*[-:_]\s*|\s+|\s*[(\[]\s*)(on|off)\s*[)\]]?$", re.IGNORECASE)
+ON_OFF = re.compile(
+    r"^(.*?)(?:\s*[-:_]\s*|\s+|\s*[(\[]\s*)(on|off)\s*[)\]]?$", re.IGNORECASE
+)
 
 
 def import_file(txt, build, assume_build=False):

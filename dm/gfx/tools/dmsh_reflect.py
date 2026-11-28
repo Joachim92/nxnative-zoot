@@ -111,7 +111,9 @@ def raster_facts(stage, src):
             "float_colors": sum(
                 1 << int(c)
                 for ty, c in re.findall(
-                    r"^\s*(\w+)\s+\w+\s*\[\[color\((\d+)\)[^\]]*\]\];", mem, re.MULTILINE
+                    r"^\s*(\w+)\s+\w+\s*\[\[color\((\d+)\)[^\]]*\]\];",
+                    mem,
+                    re.MULTILINE,
                 )
                 if ty.startswith(("float", "half"))
             ),
@@ -839,7 +841,9 @@ def index_range(src, expr):
     for name, e in INDEX_DEF.findall(src):
         defs.setdefault(name, []).append(e)
     float_defs = dict(
-        re.findall(r"^\s*float\s+(_\d+)\s*=\s*as_type<float>\(([\w.]+)\);", src, re.MULTILINE)
+        re.findall(
+            r"^\s*float\s+(_\d+)\s*=\s*as_type<float>\(([\w.]+)\);", src, re.MULTILINE
+        )
     )  # a bit-cast of a builtin into a float temporary keeps its bits
     import ast as _ast  # here, so the reflection tests can lift this function alone (test_dmsh_reflect.py builder_unfillable)
 
