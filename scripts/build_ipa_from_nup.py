@@ -33,19 +33,39 @@
 # unless ALLOW_OTHER_METAL / --allow-other-metal. Issue #242 reported corruption with another compiler; the cause is still unconfirmed.
 # Python 3.12+ is required for bounded archive mappings inside images. The Python running this file needs lz4, capstone 5.x, fonttools and zbic (and backports.zstd before Python 3.14); also needed: Xcode, xcodegen, zstd. SPIRV-Cross is the in-repo build. A first run takes 2 (Metroid Dread) to 10 minutes (Breath of the Wild: 5 of them the shader split), longer when shader libraries must be compiled; a repeat run with unchanged inputs takes about 20 s (Metroid Dread), mostly packing the IPA. Key values are never printed.
 # The console shows one line per stage ([k/n] stage, with a bar, done/total, percent, elapsed time and ETA where the work can be counted); the tools' own output goes only to logs/ (PROGRESS / --progress). --progress json writes newline-delimited JSON events to stdout.
-import ast, collections, contextlib, ctypes, errno, getpass, hashlib, importlib.util, json, os, re, shlex, shutil, signal, struct, subprocess, sys, tempfile, threading, time, types
-from pathlib import Path
+import ast
+import collections
+import contextlib
+import ctypes
+import errno
+import getpass
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import shlex
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import types
 from collections.abc import Callable
+from pathlib import Path
 from typing import TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dm/tools"))
-import romfs as rfs
-import proc_group  # a tool's run in a process group of its own, stopped whole
-import run_saves  # cloud saves off for the build's host runs (tool_env, the prebuild)
 import nso  # the code module loader: nso.Error is a damaged module (its file cut short or not what its header says)
-import tree_tar  # one file in place of a build's folders of many small files
-import shader_lib  # the shader libraries as one file, read in place
+import proc_group  # a tool's run in a process group of its own, stopped whole
+import romfs as rfs
+import run_saves  # cloud saves off for the build's host runs (tool_env, the prebuild)
 import shader_cache  # the compile cache as one file, read in place
+import shader_lib  # the shader libraries as one file, read in place
+import tree_tar  # one file in place of a build's folders of many small files
 import vol_space  # the space a build may write, with what APFS frees on demand
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -5266,7 +5286,7 @@ def build_shaders(
             py, repo, sh / "cache", chain, logs
         )  # before the key: a stopped build is checked again on the next run
     if key:
-        for k in (kmac):
+        for k in kmac:
             k.write_text(f"{key}\n{note}\n")
     if not seen:  # last: a build that stopped before here keeps the old libraries and cache entries
         prune_stale_chains(sh, chain)
