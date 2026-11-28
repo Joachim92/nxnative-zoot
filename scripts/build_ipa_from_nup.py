@@ -5179,7 +5179,7 @@ def build_shaders(
                 py,
                 repo,
                 env,
-                [sh / "cache"] if mac else [sh / "cache", ios] if keep_mac else [ios],
+                [sh / "cache"],
                 chain,
                 g,
             )
@@ -5266,7 +5266,7 @@ def build_shaders(
             py, repo, sh / "cache", chain, logs
         )  # before the key: a stopped build is checked again on the next run
     if key:
-        for k in (kmac,) if mac else (kf, kmac) if keep_mac else (kf,):
+        for k in (kmac):
             k.write_text(f"{key}\n{note}\n")
     if not seen:  # last: a build that stopped before here keeps the old libraries and cache entries
         prune_stale_chains(sh, chain)

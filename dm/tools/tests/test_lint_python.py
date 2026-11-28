@@ -14,9 +14,8 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lint_python as lint
 
-REQS = 'ruff==0.17.2\npyright==1.1.414\nlz4==4.4.5\n'
+REQS = 'ruff==0.17.2\nlz4==4.4.5\n'
 RUFF = ('ruff', 'scripts/example.py', 'F821', 'Undefined name `missing`')
-PYRIGHT = ('pyright', 'scripts/example.py', 'reportUndefinedVariable', '"missing" is not defined')
 
 
 class BaselineGuard(unittest.TestCase):
@@ -31,7 +30,7 @@ class BaselineGuard(unittest.TestCase):
         self.reqs.write_text(REQS)
         patch = mock.patch.multiple(lint, REPO=self.root, BASELINE=self.baseline)
         patch.start(); self.addCleanup(patch.stop)
-        self.base: collections.Counter[tuple[str, str, str, str]] = collections.Counter({RUFF: 1, PYRIGHT: 1})
+        self.base: collections.Counter[tuple[str, str, str, str]] = collections.Counter({RUFF: 1})
         lint.write(self.base)
         self.git('init', '-q')
         self.git('add', '.')
@@ -45,9 +44,9 @@ class BaselineGuard(unittest.TestCase):
             rc = lint.against(self.rev, base)
         return rc, out.getvalue()
 
-    def grown(self, tool):
+    def grown(self):
         base = self.base.copy()
-        base[RUFF if tool == 'ruff' else PYRIGHT] += 1
+        base[RUFF] += 1
         return base
 
     def test_unchanged_and_shrunk_baselines_pass(self):
@@ -57,7 +56,7 @@ class BaselineGuard(unittest.TestCase):
     def test_new_entry_and_increased_count_fail_without_upgrade(self):
         added = self.base.copy()
         added[('ruff', 'scripts/another.py', 'F821', 'Undefined name `missing`')] = 1
-        for base in (added, self.grown('ruff'), self.grown('pyright')):
+        for base in (added, self.grown()):
             with self.subTest(base=base): self.assertEqual(self.compare(base)[0], 1)
 
     def test_comments_whitespace_and_dependencies_do_not_allow_growth(self):
@@ -66,47 +65,35 @@ class BaselineGuard(unittest.TestCase):
         for reqs in edits:
             self.reqs.write_text(reqs)
             with self.subTest(reqs=reqs): self.assertEqual(self.compare(self.base)[0], 0)
-            for tool in ('ruff', 'pyright'):
-                with self.subTest(reqs=reqs, tool=tool): self.assertEqual(self.compare(self.grown(tool))[0], 1)
+            with self.subTest(reqs=reqs): self.assertEqual(self.compare(self.grown())[0], 1)
 
     def test_downgrades_do_not_allow_growth(self):
-        for old, new in (('0.17.2', '0.17.1'), ('1.1.414', '1.1.413')):
-            self.reqs.write_text(REQS.replace(old, new))
-            with self.subTest(version=new): self.assertEqual(self.compare(self.base)[0], 0)
-            for tool in ('ruff', 'pyright'):
-                with self.subTest(version=new, tool=tool): self.assertEqual(self.compare(self.grown(tool))[0], 1)
+        self.reqs.write_text(REQS.replace('0.17.2', '0.17.1'))
+        self.assertEqual(self.compare(self.base)[0], 0)
+        self.assertEqual(self.compare(self.grown())[0], 1)
 
-    def test_upgrade_allows_only_that_checkers_growth(self):
-        for upgraded, old, new, other in (('ruff', '0.17.2', '0.18.0', 'pyright'), ('pyright', '1.1.414', '1.1.415', 'ruff')):
-            self.reqs.write_text(REQS.replace(old, new))
-            with self.subTest(tool=upgraded):
-                self.assertEqual(self.compare(self.grown(upgraded))[0], 0)
-                self.assertEqual(self.compare(self.grown(other))[0], 1)
-                both = self.grown(upgraded); both.update({RUFF if other == 'ruff' else PYRIGHT: 1})
-                self.assertEqual(self.compare(both)[0], 1)
+    def test_upgrade_allows_baseline_growth(self):
+        self.reqs.write_text(REQS.replace('0.17.2', '0.18.0'))
+        self.assertEqual(self.compare(self.grown())[0], 0)
 
     def test_version_comparison_is_numeric(self):
         self.reqs.write_text(REQS.replace('0.17.2', '0.9.0'))
-        self.assertEqual(self.compare(self.grown('ruff'))[0], 1)
+        self.assertEqual(self.compare(self.grown())[0], 1)
         self.reqs.write_text(REQS.replace('0.17.2', '0.100.0'))
-        self.assertEqual(self.compare(self.grown('ruff'))[0], 0)
-
-    def test_both_upgrades_allow_both_checkers_growth(self):
-        self.reqs.write_text(REQS.replace('0.17.2', '0.18.0').replace('1.1.414', '1.1.415'))
-        self.assertEqual(self.compare(collections.Counter({RUFF: 2, PYRIGHT: 2}))[0], 0)
+        self.assertEqual(self.compare(self.grown())[0], 0)
 
     def test_missing_or_invalid_pins_fail_closed(self):
         edits = (REQS.replace('ruff==0.17.2\n', ''), REQS.replace('ruff==0.17.2', 'ruff>=0.18.0'),
                  REQS.replace('0.17.2', 'invalid'), REQS + 'ruff==0.18.0\n')
         for reqs in edits:
             self.reqs.write_text(reqs)
-            with self.subTest(reqs=reqs): self.assertEqual(self.compare(self.grown('ruff'))[0], 1)
+            with self.subTest(reqs=reqs): self.assertEqual(self.compare(self.grown())[0], 1)
 
     def test_missing_base_requirements_fail_closed(self):
         self.git('rm', '--cached', '-q', lint.REQS)
         self.rev = self.git('write-tree')
         self.reqs.write_text(REQS)
-        self.assertEqual(self.compare(self.grown('ruff'))[0], 1)
+        self.assertEqual(self.compare(self.grown())[0], 1)
 
     def test_first_baseline_needs_no_previous_requirements(self):
         self.git('rm', '--cached', '-q', lint.rel(self.baseline), lint.REQS)

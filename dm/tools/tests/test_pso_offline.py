@@ -7,13 +7,10 @@ import importlib.util
 import io
 import json
 import os
-import re
-import types
 from pathlib import Path
 import shutil
 import struct
 import subprocess
-import sys
 import tempfile
 import unittest
 import tracemalloc
