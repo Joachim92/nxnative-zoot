@@ -233,9 +233,7 @@ header is generated under `dm/host/gen/` as usual. CI uploads failure logs.
 GPU regression tests still run locally with `make -C dm/gfx/tests GAME=<id> run`.
 
 [Python lint CI](../.github/workflows/lint-python.yml) runs BasedPyright in basic
-mode on `scripts/build_ipa_from_nup.py`. Ruff checks import order and formatting
-for changed `.py` and `.pyi` files in pull requests. On pushes to `main` and manual
-runs, Ruff checks only the NUP build script.
+mode and checks Python import order and formatting with Ruff across the repository.
 
 From the repository root, create and activate a Python 3.14 virtual environment
 and install the pinned tools from the `lint` dependency group in
@@ -245,12 +243,11 @@ and install the pinned tools from the `lint` dependency group in
 python3.14 -m venv /path/to/lint-venv
 . /path/to/lint-venv/bin/activate
 python -m pip install --group lint
-python -m basedpyright scripts/build_ipa_from_nup.py
-python -m ruff check --select I scripts/build_ipa_from_nup.py
-python -m ruff format --check scripts/build_ipa_from_nup.py
+python -m basedpyright
+python -m ruff check --select I .
+python -m ruff format --check .
 ```
 
-To reproduce the PR checks, pass the changed Python paths to both Ruff commands.
 To apply fixes locally, add `--fix` to the import-order command and remove
 `--check` from the formatting command.
 

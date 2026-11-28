@@ -1,4 +1,4 @@
-# Type-check the NUP build script and check import order and formatting across PR Python changes.
+# Type-check the repository and check Python import order and formatting.
 name: lint-python
 
 on:
@@ -38,7 +38,7 @@ jobs:
       - name: Install the pinned tools
         run: python -m pip install --group lint
       - name: Check types
-        run: python -m basedpyright scripts/build_ipa_from_nup.py
+        run: python -m basedpyright
 
   ruff:
     name: Ruff
@@ -48,7 +48,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2 # Include the PR merge commit's base parent.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
@@ -56,20 +55,9 @@ jobs:
           cache-dependency-path: pyproject.toml
       - name: Install the pinned tools
         run: python -m pip install --group lint
-      - name: Select Python files
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-        run: |
-          if [[ "$EVENT_NAME" == pull_request ]]; then
-            git diff --name-only -z --diff-filter=ACMRT HEAD^1 HEAD -- '*.py' '*.pyi' > "$RUNNER_TEMP/ruff-files"
-          else
-            printf '%s\0' scripts/build_ipa_from_nup.py > "$RUNNER_TEMP/ruff-files"
-          fi
       - name: Check import order
         id: imports
-        run: |
-          xargs -0 -r python -m ruff check --select I -- < "$RUNNER_TEMP/ruff-files"
+        run: python -m ruff check --select I .
       - name: Check formatting
         if: ${{ !cancelled() && (steps.imports.outcome == 'success' || steps.imports.outcome == 'failure') }}
-        run: |
-          xargs -0 -r python -m ruff format --check -- < "$RUNNER_TEMP/ruff-files"
+        run: python -m ruff format --check .
