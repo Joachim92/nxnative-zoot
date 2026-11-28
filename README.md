@@ -1,18 +1,12 @@
 # nxnative-zoot
 
-Play your own Switch 2 zoot game natively on Apple silicon Macs. One script packs your game into a Mac app or an unsigned IPA that you sideload.
+This is a fork focused exclusively on playing switch 2 zoot natively on macos.
+
+You need to get the game files from your own legal copy.
 
 It is not an emulator: the game's own code runs directly on the Apple chip, with Switch graphics rebuilt on Metal. Nothing from any game is in this repository, and the project is not affiliated with any game publisher.
 
-[Games](#games) · [Community front ends](#community-front-ends) · [Requirements](#requirements) · [How to play](#how-to-play) · [Discussions](#discussions) · [For developers](#for-developers)
-
-## Games
-
-The full [tested games table](dm/games/README.md#games) includes original Switch games, tested builds, engines and graphics APIs. Each game's note records its tested platforms, progress and known issues.
-
-These Switch 2 games have passed Mac gameplay testing. Build them from a [`.nup` file](#switch-2-games):
-
-- [The Legend of Zelda: Ocarina of Time](dm/games/0400486024DEC000/README.md)
+[Requirements](#requirements) · [How to play](#how-to-play) · [Discussions](#discussions) · [For developers](#for-developers)
 
 ## Requirements
 
@@ -31,10 +25,20 @@ The shaders are built with Xcode 27.2's Metal compiler. Select it before step 1:
 **1. Install the tools** (only once), in Terminal:
 
 ```
+# Install MetalToolChain
 xcodebuild -downloadComponent MetalToolchain
-git clone https://github.com/seedds/nxnative.git && cd nxnative
+
+# Install extra tools
 brew install xcodegen zstd glslang
-python -m pip install lz4 "capstone>=5,<6" fonttools zbic
+
+# Create a python virtual environment
+python3 -m venv .venv
+
+# Activate it
+source .venv/bin/activate
+
+# Download python dependencies
+pip install lz4 "capstone>=5,<6" fonttools zbic
 ```
 
 **2. Choose your game’s `.nup` file**, containing the base game, updates and DLC. You can also give a folder containing exactly one NUP.
@@ -42,24 +46,14 @@ python -m pip install lz4 "capstone>=5,<6" fonttools zbic
 **3. Build** (no `prod.keys` needed):
 
 ```
-python3 scripts/build_ipa_from_nup.py ~/Games/MarioWonder.nup
+python scripts/build_ipa_from_nup.py ~/Games/zoot.nup
 ```
 
 The IPA appears in the game's folder. The first build takes 30–60 minutes and needs free disk space of about twice the game's size plus 10 GB; building again is much faster.
 
-To play on the Mac instead, add `--platform mac-app`: you get a Mac app of the game to open from Finder. All options: [The packing script in detail](docs/development.md#the-packing-script-in-detail).
-
 ### Install
 
-Install the IPA on your iPhone or iPad with a sideloading tool such as AltStore, Sideloadly or LiveContainer. If your tool offers **Increased Memory Limit**, turn it on: the bigger games need it.
-
-Game too big to install? Build again with `--romfs separate`, and run the command the script prints once to copy the game files to your phone ([Quick reinstalls](docs/development.md#quick-reinstalls)). With AltServer, also add `--shader-files`: it cannot install a file of 2 GiB or more.
-
-Controls, saves and settings: [Playing](docs/playing.md).
-
-### Switch 2 games
-
-A Switch 2 game is built from one [NUP](https://github.com/a55uka/nup) container (a `.nup` file). It needs `prod.keys`. A game this project has no profile for is surveyed and gets a provisional profile ([Port another game](docs/development.md#port-another-game)), which may not boot. You get a Mac app; iPhone and iPad are untested.
+Move the app into the Applications folder.
 
 **From a `.nup` file**, which holds the base game, its updates and DLC in one file. Give the file, or a folder that holds it:
 
@@ -67,9 +61,7 @@ A Switch 2 game is built from one [NUP](https://github.com/a55uka/nup) container
 python3 scripts/build_ipa_from_nup.py ~/Games/zoot.nup --platform mac-app
 ```
 
-[Hyrule Warriors: Age of Imprisonment](dm/games/04003F40232DE000/README.md) is played this way: its 47 GB NUP unpacks in under five minutes. A NUP that carries the game's control data (its NACP) and icon gives the app the game's name and icon; otherwise the name comes from the game's profile and the app has no icon unless you give it one with `--icon <image>` (`ICON` in Spyder; a JPEG or PNG of any size).
-
-A NUP without the base game also works, when its base package is empty or it has none and its updates are marked `standalone_update`: the update is taken as the whole game, and the script says so. If the game then stops on missing files, that update holds only what changed: pack a NUP with the base game. The newest update is selected by default; `--package v<N>` selects another version in the container. Such a container has no `v0` (base game) to select.
+A NUP that carries the game's control data (its NACP) and icon gives the app the game's name and icon; otherwise the name comes from the game's profile and the app has no icon unless you give it one with `--icon <image>` (`ICON` in Spyder; a JPEG or PNG of any size).
 
 If your game is a folder of extracted files, first create a NUP with `nup pack ~/Games/zoot game.nup`, then give `game.nup` to the build script.
 
