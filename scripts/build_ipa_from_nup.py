@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 # Unsigned IPA or a device-ready Xcode project straight from a NUP container: identify the game (title ID → game profile dm/games/<id>/) → unpack (pack_nup) → rewrite the code modules (patch_nso.py)
 #   → (a game that compiles shaders at run time: capture them, by booting it in the Mac host for a few seconds; an Unreal game: decode its shaders with its own Oodle, the same way)
 #   → split out the shaders and check them against the profile's tables (shader_split.py) (a Vulkan game without SPIR-V files, Super Mario Galaxy, boots the same way to capture the SPIR-V shaders it generates;
@@ -502,16 +503,23 @@ class Progress:
                                 if x
                             )
                         )
-                except Exception:
-                    pass  # progress never stops the build, and one bad line does not stop the next
+                except (OSError, ValueError, TypeError) as exc:
+                    print(
+                        f"warning: progress update failed ({type(exc).__name__}): {exc}",
+                        file=sys.stderr,
+                    )
 
     def _poll(self, st, poll, stop):
         while not stop.is_set():
             t, step = time.time(), st.step
             try:
                 r = poll()
-            except Exception:
-                r = None  # progress never stops the build
+            except (OSError, ValueError, TypeError) as exc:
+                print(
+                    f"warning: progress poll failed ({type(exc).__name__}): {exc}",
+                    file=sys.stderr,
+                )
+                r = None
             with self.lock:  # a count read for a step that ended meanwhile is dropped
                 if (
                     r
@@ -656,8 +664,11 @@ def run(cmd, log, env=None, cwd=None, on_line=None, ok=(), fatal=True):
             if on_line:
                 try:
                     on_line(line.rstrip("\n"))
-                except Exception:
-                    pass  # progress never stops the build (an interrupt raised in it does)
+                except (OSError, ValueError, TypeError) as exc:
+                    print(
+                        f"warning: subprocess progress callback failed ({type(exc).__name__}): {exc}",
+                        file=sys.stderr,
+                    )
         rc = g.finish()
     bad = rc and rc not in ok
     if bad or g.stragglers:
@@ -797,6 +808,7 @@ def find_nx_extract(repo, env):
             env=env,
             timeout=60,
             errors="replace",
+            check=True
         )
     except (OSError, subprocess.SubprocessError) as e:
         raise BuildError(f"nx_extract does not start ({e}): {nx}") from e
@@ -1117,6 +1129,7 @@ def nsz_command(env):
                 errors="replace",
                 timeout=60,
                 env=env,
+                check=True
             )
         except (OSError, subprocess.SubprocessError) as e:
             failures.append(f"{exe}: --help failed ({e})")
@@ -1895,7 +1908,7 @@ def write_profile(pdir, app, f):
     def key(
         k, default=None
     ):  # a key with the reason profile_guess.py gives for it above it; None when neither the guess nor a default has one
-        v, why = G[k] if k in G else (default, "")
+        v, why = G.get(k, (default, ""))
         return [] if v is None else ([f"# {why}"] if why else []) + [f"{k}{T}{v}"]
 
     # shader_note is a shader input (dmsh_chain.profile_rows, and the shader map's header): it reads as a registered profile's does, so moving this profile into dm/games keeps every shader's cache key.
@@ -2258,7 +2271,7 @@ def fingerprint(*items, env=None):
         elif kind == "cmd":
             try:
                 r = subprocess.run(
-                    v, env=env, capture_output=True, text=True, timeout=120
+                    v, env=env, capture_output=True, text=True, timeout=120, check=True
                 )
                 h.update((r.stdout + r.stderr).encode())
             except (OSError, subprocess.TimeoutExpired):
@@ -2435,6 +2448,7 @@ def check_prereqs(
         capture_output=True,
         text=True,
         env=env,
+        check=True
     )  # Xcode 26 and later install the Metal toolchain separately
     if mtl.returncode:
         raise BuildError(
@@ -2461,12 +2475,13 @@ def check_ios_sdk(
             capture_output=True,
             text=True,
             env=env,
+            check=True
         ).returncode
         == 0
     ):
         return
     dev = subprocess.run(
-        ["xcode-select", "-p"], capture_output=True, text=True, env=env
+        ["xcode-select", "-p"], capture_output=True, text=True, env=env, check=True
     ).stdout.strip()
     if "CommandLineTools" in dev:
         raise BuildError(
@@ -2488,6 +2503,7 @@ def check_translator(xlate, env):
             env=env,
             timeout=60,
             errors="replace",
+            check=True
         )
     except (OSError, subprocess.SubprocessError) as e:
         raise BuildError(f"the shader translator does not start ({e}): {xlate}") from e
@@ -2509,7 +2525,7 @@ def check_native_python():
     if (
         sys.platform != "darwin"
         or subprocess.run(
-            ["sysctl", "-n", "sysctl.proc_translated"], capture_output=True, text=True
+            ["sysctl", "-n", "sysctl.proc_translated"], capture_output=True, text=True, check=True
         ).stdout.strip()
         != "1"
     ):
@@ -3100,19 +3116,19 @@ def rewrite(py, repo, exe_dir, out, env, logs, g, provisional=False):
         while todo or procs:
             while todo and len(procs) < cores:
                 m = todo.pop(0)
-                logf[m] = open(logs / f"rewrite_{m}.log", "w")
-                procs[m] = subprocess.Popen(
-                    [
-                        str(py),
-                        str(repo / "dm/tools/patch_nso.py"),
-                        str(src[m]),
-                        str(tmp),
-                        m,
-                    ],
-                    env=rewrite_env,
-                    stdout=logf[m],
-                    stderr=subprocess.STDOUT,
-                )
+                with open(logs / f"rewrite_{m}.log", "w") as logf[m]:
+                    procs[m] = subprocess.Popen(
+                        [
+                            str(py),
+                            str(repo / "dm/tools/patch_nso.py"),
+                            str(src[m]),
+                            str(tmp),
+                            m,
+                        ],
+                        env=rewrite_env,
+                        stdout=logf[m],
+                        stderr=subprocess.STDOUT,
+                    )
             for m in [m for m in procs if procs[m].poll() is not None]:
                 p = procs.pop(m)
                 logf[m].close()
@@ -3120,11 +3136,10 @@ def rewrite(py, repo, exe_dir, out, env, logs, g, provisional=False):
                 if p.returncode:
                     log = logs / f"rewrite_{m}.log"
                     PROG.end(ok=False)
+                    with log.open(errors="replace") as log_file:
+                        tail = collections.deque(log_file, maxlen=40)
                     PROG.say(
-                        f"---- last lines of {log} ----\n"
-                        + "".join(
-                            collections.deque(open(log, errors="replace"), maxlen=40)
-                        ).rstrip("\n")
+                        f"---- last lines of {log} ----\n" + "".join(tail).rstrip("\n")
                     )
                     raise BuildError(
                         f"patch_nso.py exit code {p.returncode} on {m} (full output: {log})"
@@ -3271,7 +3286,7 @@ def glslc_done(
 def apple_silicon():  # hw.optional.arm64 is 1 on Apple silicon (for a Python under Rosetta too); an Intel Mac has no such key
     return (
         subprocess.run(
-            ["sysctl", "-n", "hw.optional.arm64"], capture_output=True, text=True
+            ["sysctl", "-n", "hw.optional.arm64"], capture_output=True, text=True, check=True
         ).stdout.strip()
         == "1"
     )
@@ -3338,6 +3353,7 @@ def build_mac_host(repo, out, env, logs, g):
         cwd=host,
         capture_output=True,
         text=True,
+        check=True
     )
     cmd = [
         l
@@ -3688,12 +3704,9 @@ def decode_ue_shaders(repo, dirs, pkg_ver, patched, work, env, logs, g):
             rc = boot_mac(host, patched, henv, rd, log, UE_DECODE_SECS)
             if rc != 0 or not (jd / "oodle.job.out").exists():
                 PROG.end(ok=False)
-                PROG.say(
-                    f"---- last lines of {log} ----\n"
-                    + "".join(
-                        collections.deque(open(log, errors="replace"), maxlen=20)
-                    ).rstrip("\n")
-                )
+                with log.open(errors="replace") as log_file:
+                    tail = collections.deque(log_file, maxlen=20)
+                PROG.say(f"---- last lines of {log} ----\n" + "".join(tail).rstrip("\n"))
                 raise BuildError(
                     f"the Oodle decode run stopped with exit {rc} (host output: {log})"
                 )
@@ -3971,12 +3984,9 @@ def capture_shaders(repo, d, patched, work, env, logs, g, api):
         host_stopped(log, rc, time.time() - t0)
     if not got or (want and not got >= want):
         PROG.end(ok=False)
-        PROG.say(
-            f"---- last lines of {log} ----\n"
-            + "".join(collections.deque(open(log, errors="replace"), maxlen=40)).rstrip(
-                "\n"
-            )
-        )
+        with log.open(errors="replace") as log_file:
+            tail = collections.deque(log_file, maxlen=40)
+        PROG.say(f"---- last lines of {log} ----\n" + "".join(tail).rstrip("\n"))
         raise BuildError(
             f"captured only {len(got)} run-time shaders"
             + (f", the profile needs {len(want)}" if want else "")
@@ -3994,19 +4004,21 @@ def capture_shaders(repo, d, patched, work, env, logs, g, api):
 
 # ---- A provisional profile after the rewrite: the heap check ----
 def atomic_text(path, text):
-    f = tempfile.NamedTemporaryFile(
-        mode="w",
-        encoding="utf-8",
-        dir=path.parent,
-        prefix=f".{path.name}.",
-        delete=False,
-    )
+    temp_path = None
     try:
-        with f:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            delete=False,
+        ) as f:
+            temp_path = Path(f.name)
             f.write(text)
-        os.replace(f.name, path)
+        os.replace(temp_path, path)
     finally:
-        Path(f.name).unlink(missing_ok=True)
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
 
 
 def set_keys(g, changes, section, edit=None):
@@ -4062,6 +4074,7 @@ def chain_header(py, repo, env, logs):
         env=env,
         capture_output=True,
         text=True,
+        check=True
     )
     if r.returncode or not r.stdout.split():
         raise BuildError(
@@ -4236,11 +4249,11 @@ def heap_check(repo, d, patched, work, env, logs, g):
     if (
         not m and ">>> nnMain" not in text and "SetHeapSize OOM" not in text
     ):  # stopped before any heap request: worth a look before the IPA is tried
+        with log.open(errors="replace") as log_file:
+            tail = collections.deque(log_file, maxlen=20)
         PROG.say(
             f"[RED] heap check: {how}; ---- last lines of {log} ----\n"
-            + "".join(collections.deque(open(log, errors="replace"), maxlen=20)).rstrip(
-                "\n"
-            )
+            + "".join(tail).rstrip("\n")
         )
     PROG.end(
         f"{how} in {hms(time.time() - t0)}"
@@ -5016,6 +5029,7 @@ def shader_profile_key(py, repo, env, g):
         env=env,
         capture_output=True,
         text=True,
+        check=True
     )
     words = r.stdout.split() if r.returncode == 0 else []
     if words:
@@ -5056,6 +5070,7 @@ def stale_shaders(py, repo, env, lib_dirs, chain, g):
         env=env,
         capture_output=True,
         text=True,
+        check=True
     )
     new = r.stdout.split()[-1] if r.returncode == 0 and r.stdout.split() else None
     for d in cached:
@@ -5188,8 +5203,11 @@ def build_shaders(
     benv["DMSH_PROGRESS"] = str(prog)  # dmsh_build.py's progress (ShaderWatch)
     try:
         PROG.watch(ShaderWatch(prog))
-    except Exception:
-        pass  # progress never stops the build
+    except RuntimeError as exc:
+        print(
+            f"warning: could not start shader progress watcher ({type(exc).__name__}): {exc}",
+            file=sys.stderr,
+        )
     try:
         stale = (
             None
@@ -5203,8 +5221,12 @@ def build_shaders(
                 g,
             )
         )
-    except Exception:
-        stale = None  # a note never stops the build
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        print(
+            f"warning: could not check for stale shader libraries ({type(exc).__name__}): {exc}",
+            file=sys.stderr,
+        )
+        stale = None
     if stale:
         reason, old, new, n = stale
         PROG.event("shaders_stale", reason=reason, old=old, new=new, count=n)
@@ -5309,6 +5331,7 @@ def check_metal(py, repo, env):
         text=True,
         env=env,
         errors="replace",
+        check=True
     )
     if r.returncode == 0:
         return
@@ -5336,6 +5359,7 @@ def shader_regressions(py, repo, lib_dir, chain, logs):
         capture_output=True,
         text=True,
         errors="replace",
+        check=True
     )
     log.write_text(r.stdout + r.stderr)
     if r.returncode == 0:
@@ -5692,7 +5716,7 @@ def mac_gpu_arch(work, env, logs):
             logs / "mtl_arch.log",
             env=env,
         )
-    r = subprocess.run([str(exe)], capture_output=True, text=True)
+    r = subprocess.run([str(exe)], capture_output=True, text=True, check=True)
     arch = r.stdout.strip()
     if r.returncode or not re.fullmatch(r"applegpu_\w+", arch):
         raise BuildError(
@@ -5842,7 +5866,7 @@ def mac_prebake(py, repo, work, msl, g, host, pso, env, logs):
         if (work / f"pso/mac-work/key.{arch}").is_file()
         else "",
         subprocess.run(
-            ["sysctl", "-n", "kern.osversion"], capture_output=True, text=True
+            ["sysctl", "-n", "kern.osversion"], capture_output=True, text=True, check=True
         ).stdout,
     ):
         digest.update(part if isinstance(part, bytes) else str(part).encode())
@@ -5971,7 +5995,7 @@ def prewarm_script_libraries(out, scripts, lib_dir, po):
     missing = want - set(found)
     if missing:
         raise BuildError(
-            f"{len(missing)} of the libraries the prewarm scripts name are not in {lib_dir} (one is {sorted(missing)[0]})"
+            f"{len(missing)} of the libraries the prewarm scripts name are not in {lib_dir} (one is {min(missing)})"
         )
     cuts = {}
     for js, d in data.items():
