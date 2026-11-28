@@ -9,47 +9,81 @@ to --fifo when given, for a caller whose output goes to a file). No timing: each
   as it is ready; with cont, mark also exits on SIGCONT, appending CONT). After that it waits for signals.
 --wrapper: after READY, wait for signals (the default; SIGINT and SIGTERM end it), exit:N (exit with N at once, the child left running) or join:N (wait for the child, then
   print "done" and exit with N)."""
-import argparse, os, signal, subprocess, sys
+
+import argparse
+import os
+import signal
+import subprocess
+import sys
 
 
 def child(a, ready):
     def mark(sig, frame):
-        with open(a.marker, 'a') as f: f.write(f'{signal.Signals(sig).name[3:]}\n')
+        with open(a.marker, "a") as f:
+            f.write(f"{signal.Signals(sig).name[3:]}\n")
         os._exit(0)
-    if a.child in ('mark', 'mark+cont'):
-        signal.signal(signal.SIGINT, mark); signal.signal(signal.SIGTERM, mark)
-        if a.child == 'mark+cont': signal.signal(signal.SIGCONT, mark)
-    elif a.child == 'ignore':
-        signal.signal(signal.SIGINT, signal.SIG_IGN); signal.signal(signal.SIGTERM, signal.SIG_IGN)
-    with open(a.marker, 'w') as f: f.write(f'{os.getpid()}\n')
-    os.write(ready, b'1'); os.close(ready)
-    if a.child == 'exit': return
-    while True: signal.pause()
+
+    if a.child in ("mark", "mark+cont"):
+        signal.signal(signal.SIGINT, mark)
+        signal.signal(signal.SIGTERM, mark)
+        if a.child == "mark+cont":
+            signal.signal(signal.SIGCONT, mark)
+    elif a.child == "ignore":
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    with open(a.marker, "w") as f:
+        f.write(f"{os.getpid()}\n")
+    os.write(ready, b"1")
+    os.close(ready)
+    if a.child == "exit":
+        return
+    while True:
+        signal.pause()
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('marker'); ap.add_argument('--fifo'); ap.add_argument('--child-out', default='pipe', choices=('pipe', 'null'))
-    ap.add_argument('--child', default='mark', choices=('mark', 'mark+cont', 'ignore', 'exit')); ap.add_argument('--wrapper', default='wait')
-    ap.add_argument('--as-child', type=int, help=argparse.SUPPRESS)
+    ap.add_argument("marker")
+    ap.add_argument("--fifo")
+    ap.add_argument("--child-out", default="pipe", choices=("pipe", "null"))
+    ap.add_argument(
+        "--child", default="mark", choices=("mark", "mark+cont", "ignore", "exit")
+    )
+    ap.add_argument("--wrapper", default="wait")
+    ap.add_argument("--as-child", type=int, help=argparse.SUPPRESS)
     a = ap.parse_args()
-    if a.as_child is not None: return child(a, a.as_child)
+    if a.as_child is not None:
+        return child(a, a.as_child)
     r, w = os.pipe()
-    argv = [sys.executable, __file__, a.marker, '--child', a.child, '--as-child', str(w)]
-    out = subprocess.DEVNULL if a.child_out == 'null' else None
+    argv = [
+        sys.executable,
+        __file__,
+        a.marker,
+        "--child",
+        a.child,
+        "--as-child",
+        str(w),
+    ]
+    out = subprocess.DEVNULL if a.child_out == "null" else None
     c = subprocess.Popen(argv, stdout=out, stderr=out, pass_fds=(w,))
     os.close(w)
-    if os.read(r, 1) != b'1': sys.exit('the child did not get ready')
-    line = f'READY {os.getpid()} {c.pid}'
+    if os.read(r, 1) != b"1":
+        sys.exit("the child did not get ready")
+    line = f"READY {os.getpid()} {c.pid}"
     print(line, flush=True)
     if a.fifo:
-        with open(a.fifo, 'w') as f: f.write(line + '\n')
-    mode, _, n = a.wrapper.partition(':')
-    if mode == 'exit': os._exit(int(n))
-    if mode == 'join':
-        c.wait(); print('done', flush=True); sys.exit(int(n))
-    while True: signal.pause()
+        with open(a.fifo, "w") as f:
+            f.write(line + "\n")
+    mode, _, n = a.wrapper.partition(":")
+    if mode == "exit":
+        os._exit(int(n))
+    if mode == "join":
+        c.wait()
+        print("done", flush=True)
+        sys.exit(int(n))
+    while True:
+        signal.pause()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -1,20 +1,21 @@
 """textureGatherOffsets (dmsh_rewrite.py gather_offsets): each call of spirv-cross's spvGatherConstOffsets / spvGatherCompareConstOffsets becomes its four gathers with their offsets written out,
 in plain and array forms, or one gather when the offsets form a 2x2 square (gather_quad). On this Mac's GPU a compute shader's rewritten gathers match texel reads in every lane, on two
 runs, and a square's one gather matches its four gathers bit for bit at positions inside, between and outside the texels, clamped and repeating."""
-from pathlib import Path
+
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[1] / 'tools'
+TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
-from dmsh_rewrite import gather_offsets, gather_quad   # noqa: E402
-from dmsh_chain import MAC_METAL   # noqa: E402  (the build's Mac compile)
+from dmsh_chain import MAC_METAL  # noqa: E402  (the build's Mac compile)
+from dmsh_rewrite import gather_offsets, gather_quad  # noqa: E402
 
-HEAD = '''#include <metal_stdlib>
+HEAD = """#include <metal_stdlib>
 using namespace metal;
 template<typename T, size_t Num> struct spvUnsafeArray { T elements[Num ? Num : 1]; constexpr const constant T& operator [] (size_t pos) const constant { return elements[pos]; } };
 template<typename Tex, typename... Tp>
@@ -39,8 +40,8 @@ inline spvGatherReturn<Tex, Tp...> spvGatherConstOffsets(const thread Tex& t, sa
 constant spvUnsafeArray<int2, 4> _9 = spvUnsafeArray<int2, 4>({ int2(0), int2(1, 0), int2(0, 1), int2(1) });
 constant spvUnsafeArray<int2, 4> _8 = spvUnsafeArray<int2, 4>({ int2(0), int2(2, 0), int2(0, 2), int2(2) });
 constant spvUnsafeArray<int2, 4> _7 = spvUnsafeArray<int2, 4>({ int2(0, 1), int2(-1, 0), int2(0), int2(-1, 1) });
-'''
-KERNEL = '''
+"""
+KERNEL = """
 kernel void k(texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]], device atomic_uint* bad [[buffer(0)]], uint3 id [[thread_position_in_grid]])
 {
     float2 c = (float2(id.xy) + 1.0) / float2(t.get_width(), t.get_height());
@@ -54,8 +55,8 @@ kernel void k(texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]], devic
     }
     atomic_fetch_add_explicit(bad + 1, 1u, memory_order_relaxed);
 }
-'''
-RUNNER = '''#import <Metal/Metal.h>
+"""
+RUNNER = """#import <Metal/Metal.h>
 #include <stdio.h>
 int main(int ac, char **av) { @autoreleasepool {
     id<MTLDevice> d = MTLCreateSystemDefaultDevice(); NSError *e = nil;
@@ -70,44 +71,72 @@ int main(int ac, char **av) { @autoreleasepool {
         [ce dispatchThreads:MTLSizeMake(W - 2, H - 2, 1) threadsPerThreadgroup:MTLSizeMake(32, 4, 1)]; [ce endEncoding]; [c commit]; [c waitUntilCompleted]; }
     const uint32_t *v = o.contents; printf("%u %u\\n", v[0], v[1]); return 0;
 } }
-'''
+"""
 
 
 class Rewrite(unittest.TestCase):
     def test_no_call_no_change(self):
-        src = HEAD + '\nkernel void k() {}\n'
+        src = HEAD + "\nkernel void k() {}\n"
         self.assertEqual(gather_offsets(src), src)
 
     def test_call_becomes_four_gathers(self):
-        out = gather_offsets(HEAD + 'float4 f(texture2d<float> t, sampler s, float2 c) { float4 a = spvGatherConstOffsets(t, s, _8, component::z, select(c, float2(0.0), isnan(c))); return a; }\n')
-        self.assertNotIn('= spvGatherConstOffsets(', out)
-        self.assertIn('dm_gather4(t.gather(s, select(c, float2(0.0), isnan(c)), int2(0), component::z).w, t.gather(s, select(c, float2(0.0), isnan(c)), int2(2, 0), component::z).w, '
-                      't.gather(s, select(c, float2(0.0), isnan(c)), int2(0, 2), component::z).w, t.gather(s, select(c, float2(0.0), isnan(c)), int2(2), component::z).w)', out)
-        self.assertIn('vec<T, 4> dm_gather4(', out)
+        out = gather_offsets(
+            HEAD
+            + "float4 f(texture2d<float> t, sampler s, float2 c) { float4 a = spvGatherConstOffsets(t, s, _8, component::z, select(c, float2(0.0), isnan(c))); return a; }\n"
+        )
+        self.assertNotIn("= spvGatherConstOffsets(", out)
+        self.assertIn(
+            "dm_gather4(t.gather(s, select(c, float2(0.0), isnan(c)), int2(0), component::z).w, t.gather(s, select(c, float2(0.0), isnan(c)), int2(2, 0), component::z).w, "
+            "t.gather(s, select(c, float2(0.0), isnan(c)), int2(0, 2), component::z).w, t.gather(s, select(c, float2(0.0), isnan(c)), int2(2), component::z).w)",
+            out,
+        )
+        self.assertIn("vec<T, 4> dm_gather4(", out)
 
     def test_square_becomes_one_gather(self):
-        out = gather_offsets(HEAD + 'float4 f(texture2d<float> t, sampler s, float2 c) { float4 a = spvGatherConstOffsets(t, s, _9, component::z, c); float4 b = spvGatherConstOffsets(t, s, _7, component::x, c); return a + b; }\n')
-        self.assertIn('float4 a = (t.gather(s, c, int2(0, 0), component::z).wzxy);', out)
-        self.assertIn('float4 b = (t.gather(s, c, int2(-1, 0), component::x).ywzx);', out)   # (0,1) (-1,0) (0,0) (-1,1) are (1,1) (0,0) (1,0) (0,1) from the corner (-1,0)
-        self.assertNotIn('dm_gather4', out)   # the helper only where a call needs it
+        out = gather_offsets(
+            HEAD
+            + "float4 f(texture2d<float> t, sampler s, float2 c) { float4 a = spvGatherConstOffsets(t, s, _9, component::z, c); float4 b = spvGatherConstOffsets(t, s, _7, component::x, c); return a + b; }\n"
+        )
+        self.assertIn(
+            "float4 a = (t.gather(s, c, int2(0, 0), component::z).wzxy);", out
+        )
+        self.assertIn(
+            "float4 b = (t.gather(s, c, int2(-1, 0), component::x).ywzx);", out
+        )  # (0,1) (-1,0) (0,0) (-1,1) are (1,1) (0,0) (1,0) (0,1) from the corner (-1,0)
+        self.assertNotIn("dm_gather4", out)  # the helper only where a call needs it
 
     def test_quad_needs_four_corners_of_one_square(self):
-        self.assertEqual(gather_quad(['int2(0)', 'int2(1, 0)', 'int2(0, 1)', 'int2(1)']), ('int2(0, 0)', 'wzxy'))
-        for off in (['int2(0)', 'int2(1, 0)', 'int2(0, 1)', 'int2(0, 1)'], ['int2(0)', 'int2(2, 0)', 'int2(0, 1)', 'int2(2, 1)'], ['int2(0)', 'int2(1, 0)', 'int2(0, 1)', 'int2(k)']):
+        self.assertEqual(
+            gather_quad(["int2(0)", "int2(1, 0)", "int2(0, 1)", "int2(1)"]),
+            ("int2(0, 0)", "wzxy"),
+        )
+        for off in (
+            ["int2(0)", "int2(1, 0)", "int2(0, 1)", "int2(0, 1)"],
+            ["int2(0)", "int2(2, 0)", "int2(0, 1)", "int2(2, 1)"],
+            ["int2(0)", "int2(1, 0)", "int2(0, 1)", "int2(k)"],
+        ):
             self.assertIsNone(gather_quad(off), off)
 
     def test_array_and_compare(self):
-        out = gather_offsets(HEAD + 'float4 f(texture2d_array<float> t, depth2d<float> z, sampler s, float2 c) { float4 a = spvGatherConstOffsets(t, s, _8, component::x, c, uint(rint(1.0))); float4 b = spvGatherCompareConstOffsets(z, s, _8, c, 0.5); float4 q = spvGatherCompareConstOffsets(z, s, _9, c, 0.5); return a + b + q; }\n')
-        self.assertIn('t.gather(s, c, uint(rint(1.0)), int2(2, 0), component::x).w', out)
-        self.assertIn('z.gather_compare(s, c, 0.5, int2(0, 2)).w', out)
-        self.assertIn('(z.gather_compare(s, c, 0.5, int2(0, 0)).wzxy)', out)
+        out = gather_offsets(
+            HEAD
+            + "float4 f(texture2d_array<float> t, depth2d<float> z, sampler s, float2 c) { float4 a = spvGatherConstOffsets(t, s, _8, component::x, c, uint(rint(1.0))); float4 b = spvGatherCompareConstOffsets(z, s, _8, c, 0.5); float4 q = spvGatherCompareConstOffsets(z, s, _9, c, 0.5); return a + b + q; }\n"
+        )
+        self.assertIn(
+            "t.gather(s, c, uint(rint(1.0)), int2(2, 0), component::x).w", out
+        )
+        self.assertIn("z.gather_compare(s, c, 0.5, int2(0, 2)).w", out)
+        self.assertIn("(z.gather_compare(s, c, 0.5, int2(0, 0)).wzxy)", out)
 
     def test_offsets_not_constant_refused(self):
         with self.assertRaises(ValueError):
-            gather_offsets(HEAD + 'float4 f(texture2d<float> t, sampler s, float2 c, int2 o) { float4 a = spvGatherConstOffsets(t, s, o, component::z, c); return a; }\n')
+            gather_offsets(
+                HEAD
+                + "float4 f(texture2d<float> t, sampler s, float2 c, int2 o) { float4 a = spvGatherConstOffsets(t, s, o, component::z, c); return a; }\n"
+            )
 
 
-QUAD_KERNEL = '''
+QUAD_KERNEL = """
 kernel void k(texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]], device atomic_uint* bad [[buffer(0)]], uint3 id [[thread_position_in_grid]])
 {
     const float fr[7] = { 0.0, 0.25, 0.4999, 0.5, 0.5001, 0.75, 0.999 };
@@ -121,39 +150,108 @@ kernel void k(texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]], devic
         atomic_fetch_add_explicit(bad + 1, 1u, memory_order_relaxed);
     }
 }
-'''
-QUAD_RUNNER = RUNNER.replace('sd.sAddressMode = sd.tAddressMode = MTLSamplerAddressModeClampToEdge;', 'sd.sAddressMode = sd.tAddressMode = atoi(av[2]) ? MTLSamplerAddressModeRepeat : MTLSamplerAddressModeClampToEdge;') \
-    .replace('dispatchThreads:MTLSizeMake(W - 2, H - 2, 1)', 'dispatchThreads:MTLSizeMake(W + 8, H + 8, 1)')
+"""
+QUAD_RUNNER = RUNNER.replace(
+    "sd.sAddressMode = sd.tAddressMode = MTLSamplerAddressModeClampToEdge;",
+    "sd.sAddressMode = sd.tAddressMode = atoi(av[2]) ? MTLSamplerAddressModeRepeat : MTLSamplerAddressModeClampToEdge;",
+).replace(
+    "dispatchThreads:MTLSizeMake(W - 2, H - 2, 1)",
+    "dispatchThreads:MTLSizeMake(W + 8, H + 8, 1)",
+)
 
 
-@unittest.skipUnless(shutil.which('xcrun'), 'needs Metal')
+@unittest.skipUnless(shutil.which("xcrun"), "needs Metal")
 class OnGpu(unittest.TestCase):
     def test_square_matches_its_four_gathers(self):
-        self.assertIn('ywzx', gather_offsets(HEAD + QUAD_KERNEL))
+        self.assertIn("ywzx", gather_offsets(HEAD + QUAD_KERNEL))
         with tempfile.TemporaryDirectory() as w:
             w = Path(w)
-            (w / 'k.metal').write_text(gather_offsets(HEAD + QUAD_KERNEL))
-            subprocess.run(MAC_METAL + [str(w / 'k.metal'), '-o', str(w / 'k.air')], check=True, capture_output=True)
-            subprocess.run(['xcrun', '-sdk', 'macosx', 'metallib', str(w / 'k.air'), '-o', str(w / 'k.metallib')], check=True)
-            (w / 'r.m').write_text(QUAD_RUNNER)
-            subprocess.run(['clang', '-fobjc-arc', '-framework', 'Metal', '-framework', 'Foundation', str(w / 'r.m'), '-o', str(w / 'r')], check=True, capture_output=True)
-            for repeat in ('0', '1'):
-                out = subprocess.run([str(w / 'r'), str(w / 'k.metallib'), repeat], capture_output=True, text=True).stdout.split()
-                self.assertEqual(out[0], '0', (repeat, out))
+            (w / "k.metal").write_text(gather_offsets(HEAD + QUAD_KERNEL))
+            subprocess.run(
+                MAC_METAL + [str(w / "k.metal"), "-o", str(w / "k.air")],
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                [
+                    "xcrun",
+                    "-sdk",
+                    "macosx",
+                    "metallib",
+                    str(w / "k.air"),
+                    "-o",
+                    str(w / "k.metallib"),
+                ],
+                check=True,
+            )
+            (w / "r.m").write_text(QUAD_RUNNER)
+            subprocess.run(
+                [
+                    "clang",
+                    "-fobjc-arc",
+                    "-framework",
+                    "Metal",
+                    "-framework",
+                    "Foundation",
+                    str(w / "r.m"),
+                    "-o",
+                    str(w / "r"),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            for repeat in ("0", "1"):
+                out = subprocess.run(
+                    [str(w / "r"), str(w / "k.metallib"), repeat],
+                    capture_output=True,
+                    text=True,
+                ).stdout.split()
+                self.assertEqual(out[0], "0", (repeat, out))
                 self.assertEqual(int(out[1]), 2 * 264 * 136 * 49, (repeat, out))
 
     def test_matches_reads_in_every_lane(self):
         with tempfile.TemporaryDirectory() as w:
             w = Path(w)
-            (w / 'k.metal').write_text(gather_offsets(HEAD + KERNEL))
-            subprocess.run(MAC_METAL + [str(w / 'k.metal'), '-o', str(w / 'k.air')], check=True, capture_output=True)
-            subprocess.run(['xcrun', '-sdk', 'macosx', 'metallib', str(w / 'k.air'), '-o', str(w / 'k.metallib')], check=True)
-            (w / 'r.m').write_text(RUNNER)
-            subprocess.run(['clang', '-fobjc-arc', '-framework', 'Metal', '-framework', 'Foundation', str(w / 'r.m'), '-o', str(w / 'r')], check=True, capture_output=True)
-            out = subprocess.run([str(w / 'r'), str(w / 'k.metallib')], capture_output=True, text=True).stdout.split()
-            self.assertEqual(out[0], '0', out)
+            (w / "k.metal").write_text(gather_offsets(HEAD + KERNEL))
+            subprocess.run(
+                MAC_METAL + [str(w / "k.metal"), "-o", str(w / "k.air")],
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                [
+                    "xcrun",
+                    "-sdk",
+                    "macosx",
+                    "metallib",
+                    str(w / "k.air"),
+                    "-o",
+                    str(w / "k.metallib"),
+                ],
+                check=True,
+            )
+            (w / "r.m").write_text(RUNNER)
+            subprocess.run(
+                [
+                    "clang",
+                    "-fobjc-arc",
+                    "-framework",
+                    "Metal",
+                    "-framework",
+                    "Foundation",
+                    str(w / "r.m"),
+                    "-o",
+                    str(w / "r"),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            out = subprocess.run(
+                [str(w / "r"), str(w / "k.metallib")], capture_output=True, text=True
+            ).stdout.split()
+            self.assertEqual(out[0], "0", out)
             self.assertEqual(int(out[1]), 2 * 254 * 126)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

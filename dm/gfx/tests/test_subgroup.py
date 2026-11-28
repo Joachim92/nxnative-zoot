@@ -1,25 +1,33 @@
 """Vertex subgroup masks reached through component pointers."""
+
 import ast
-from pathlib import Path
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
-
-source = Path(__file__).resolve().parents[1] / 'tools/dmsh_build.py'
+source = Path(__file__).resolve().parents[1] / "tools/dmsh_build.py"
 sys.path.insert(0, str(source.parent))
 from dmsh_chain import SPIRV_CROSS  # noqa: E402
-tree = ast.parse(source.read_text())
-nodes = [n for n in tree.body if
-         isinstance(n, ast.FunctionDef) and n.name in ('spv_single_lane', '_ep_drop') or
-         isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in ('SG_OPS', 'SG_BUILTINS') for t in n.targets)]
-scope = {'struct': struct}
-exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), scope)
 
-ASSEMBLY = '''OpCapability Shader
+tree = ast.parse(source.read_text())
+nodes = [
+    n
+    for n in tree.body
+    if isinstance(n, ast.FunctionDef)
+    and n.name in ("spv_single_lane", "_ep_drop")
+    or isinstance(n, ast.Assign)
+    and any(
+        isinstance(t, ast.Name) and t.id in ("SG_OPS", "SG_BUILTINS") for t in n.targets
+    )
+]
+scope = {"struct": struct}
+exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), "exec"), scope)
+
+ASSEMBLY = """OpCapability Shader
 OpCapability GroupNonUniform
 OpCapability GroupNonUniformBallot
 OpMemoryModel Logical GLSL450
@@ -54,11 +62,11 @@ OpDecorate %position BuiltIn Position
 OpStore %position %p
 OpReturn
 OpFunctionEnd
-'''
+"""
 
 
 # A domain shader that reads only the lane ID, in a module with no bool and no uvec4 (PRAGMATA's 859225c91a5fe2b2): the rewrite declares the types its constants need
-LANE_ONLY = '''OpCapability Tessellation
+LANE_ONLY = """OpCapability Tessellation
 OpCapability GroupNonUniform
 OpMemoryModel Logical GLSL450
 OpEntryPoint TessellationEvaluation %main "main" %lane %pos
@@ -82,39 +90,72 @@ OpDecorate %pos BuiltIn Position
 OpStore %pos %p
 OpReturn
 OpFunctionEnd
-'''
+"""
 
 
-@unittest.skipUnless(shutil.which('spirv-as') and shutil.which('spirv-val') and shutil.which(SPIRV_CROSS), 'requires SPIR-V tools')
+@unittest.skipUnless(
+    shutil.which("spirv-as")
+    and shutil.which("spirv-val")
+    and shutil.which(SPIRV_CROSS),
+    "requires SPIR-V tools",
+)
 class SubgroupTests(unittest.TestCase):
     def test_mask_component_pointer_becomes_valid_constant_extraction(self):
-        for access in ('OpAccessChain', 'OpInBoundsAccessChain'):
-            with self.subTest(access=access), tempfile.TemporaryDirectory() as directory:
+        for access in ("OpAccessChain", "OpInBoundsAccessChain"):
+            with (
+                self.subTest(access=access),
+                tempfile.TemporaryDirectory() as directory,
+            ):
                 root = Path(directory)
-                src, spv = root / 'mask.spvasm', root / 'mask.spv'
-                src.write_text(ASSEMBLY.replace('ACCESS', access))
-                subprocess.run(['spirv-as', '--target-env', 'spv1.3', str(src), '-o', str(spv)], check=True, capture_output=True)
-                self.assertTrue(scope['spv_single_lane'](spv))
-                result = subprocess.run(['spirv-val', '--target-env', 'spv1.3', str(spv)], capture_output=True, text=True)
+                src, spv = root / "mask.spvasm", root / "mask.spv"
+                src.write_text(ASSEMBLY.replace("ACCESS", access))
+                subprocess.run(
+                    ["spirv-as", "--target-env", "spv1.3", str(src), "-o", str(spv)],
+                    check=True,
+                    capture_output=True,
+                )
+                self.assertTrue(scope["spv_single_lane"](spv))
+                result = subprocess.run(
+                    ["spirv-val", "--target-env", "spv1.3", str(spv)],
+                    capture_output=True,
+                    text=True,
+                )
                 self.assertEqual(result.returncode, 0, result.stderr)
-                result = subprocess.run([SPIRV_CROSS, '--msl', str(spv)], capture_output=True, text=True)
+                result = subprocess.run(
+                    [SPIRV_CROSS, "--msl", str(spv)], capture_output=True, text=True
+                )
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertNotIn('simd_', result.stdout)
-                self.assertFalse(scope['spv_single_lane'](spv))
-
+                self.assertNotIn("simd_", result.stdout)
+                self.assertFalse(scope["spv_single_lane"](spv))
 
     def test_a_module_without_the_constant_types(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory); src, spv = root / 'lane.spvasm', root / 'lane.spv'
+            root = Path(directory)
+            src, spv = root / "lane.spvasm", root / "lane.spv"
             src.write_text(LANE_ONLY)
-            subprocess.run(['spirv-as', '--target-env', 'spv1.3', str(src), '-o', str(spv)], check=True, capture_output=True)
-            self.assertNotEqual(subprocess.run([SPIRV_CROSS, '--msl', str(spv)], capture_output=True, text=True).returncode, 0)   # SPIRV-Cross refuses the builtin in this stage
-            self.assertTrue(scope['spv_single_lane'](spv))
-            result = subprocess.run(['spirv-val', '--target-env', 'spv1.3', str(spv)], capture_output=True, text=True)
+            subprocess.run(
+                ["spirv-as", "--target-env", "spv1.3", str(src), "-o", str(spv)],
+                check=True,
+                capture_output=True,
+            )
+            self.assertNotEqual(
+                subprocess.run(
+                    [SPIRV_CROSS, "--msl", str(spv)], capture_output=True, text=True
+                ).returncode,
+                0,
+            )  # SPIRV-Cross refuses the builtin in this stage
+            self.assertTrue(scope["spv_single_lane"](spv))
+            result = subprocess.run(
+                ["spirv-val", "--target-env", "spv1.3", str(spv)],
+                capture_output=True,
+                text=True,
+            )
             self.assertEqual(result.returncode, 0, result.stderr)
-            result = subprocess.run([SPIRV_CROSS, '--msl', str(spv)], capture_output=True, text=True)
+            result = subprocess.run(
+                [SPIRV_CROSS, "--msl", str(spv)], capture_output=True, text=True
+            )
             self.assertEqual(result.returncode, 0, result.stderr)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

@@ -3,25 +3,26 @@ on this Mac's GPU, every kernel the host runs on random inputs and weights at th
 dmsh_build.py's own helper (test_dmsh_hmma's helper rewritten by hmma_msl, the HMMA_BODY every translated shader gets), in PTX mma.m16n8k16's fragment layout, with the flags
 TensorPass gives a chain (C = 0 and the accumulator slot on its first call, the slot on the others), in the order the game's code runs them (taps, then 16-channel blocks).
 On the CPU: the kernels the host binds are in the source, and the packing of the input picture."""
+
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_dmsh_hmma import HEAD, HELPER, hmma_msl   # noqa: E402
+from test_dmsh_hmma import HEAD, HELPER, hmma_msl  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
-ENGINE = ROOT / 'dm/gfx/msl/ndve_engine.metal'
-INC = ROOT / 'dm/gfx/nvn/nvn_ndve.inc'
+ENGINE = ROOT / "dm/gfx/msl/ndve_engine.metal"
+INC = ROOT / "dm/gfx/nvn/nvn_ndve.inc"
 
 # The references (a function that calls the helper opens its body on a line of its own, as spirv-cross writes them: hmma_msl finds the callers so):
 # one SIMD-group a tile of 16 output pixels of a row by 8 output channels (an m16n8 HMMA tile), A, B and C as each lane's fragment words
-REF = r'''
+REF = r"""
 static uint pk(device const half *p, ulong i, ulong j) { return uint(as_type<ushort>(p[i])) | uint(as_type<ushort>(p[j])) << 16; }
 static uint pkt(threadgroup const half *p, uint i, uint j) { return uint(as_type<ushort>(p[i])) | uint(as_type<ushort>(p[j])) << 16; }
 static half lo(uint w) { return as_type<half>(ushort(w & 0xffff)); }
@@ -175,9 +176,9 @@ kernel void ref_resample(device const half *luma [[buffer(0)]], device const hal
         dst.write(float4(k * 0.0039215688593685626983642578125f, 1.0f), uint2(px, cc.c4.w ? uint(cc.c4.z - int(py)) : py));
     }
 }
-'''
+"""
 
-RUNNER = r'''#import <Foundation/Foundation.h>
+RUNNER = r"""#import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #include <stdlib.h>
 static id<MTLDevice> dev; static id<MTLCommandQueue> q; static id<MTLLibrary> eng, ref;
@@ -320,18 +321,20 @@ int main(int argc, char **argv) {
         return fails != 0;
     }
 }
-'''
+"""
 
 
-def kernels_bound():   # the kernels nvn_ndve.inc binds by name
-    m = re.search(r'k_ndve_kern\[NK_N\] = \{([^}]*)\}', INC.read_text())
+def kernels_bound():  # the kernels nvn_ndve.inc binds by name
+    m = re.search(r"k_ndve_kern\[NK_N\] = \{([^}]*)\}", INC.read_text())
     return re.findall(r'"(\w+)"', m.group(1))
 
 
 class EngineSource(unittest.TestCase):
     def test_every_kernel_the_host_binds_is_in_the_source(self):
         src = ENGINE.read_text()
-        defined = set(re.findall(r'\bkernel void (\w+)\(', src)) | set(re.findall(r'^(?:CONV|CONV3S|UP)\((\w+),', src, re.M))
+        defined = set(re.findall(r"\bkernel void (\w+)\(", src)) | set(
+            re.findall(r"^(?:CONV|CONV3S|UP)\((\w+),", src, re.M)
+        )
         bound = kernels_bound()
         self.assertEqual(len(bound), 12)
         self.assertEqual(sorted(set(bound) - defined), [])
@@ -341,39 +344,150 @@ class EngineSource(unittest.TestCase):
         at which Ocarina of Time binds each network dispatch's weights and biases (measured in the game, PR #1894) and ends at the 0x3c320 bytes of weights the NDVE archive's
         network table states"""
         src = INC.read_text()
-        kinds = re.findall(r'NK_(\w+)', re.search(r'enum \{ (NK_PACK[^}]*)\}', src).group(1))
-        shape = [tuple(map(int, t)) for t in re.findall(r'\{(\d+), (\d+), (\d+)\}', re.search(r'k_ndve_shape\[NK_N\]\[3\] = \{(.*)\};', src).group(1))]
-        layers = re.findall(r'\{NK_(\w+), [^{}]*?, (\d+)\}', re.search(r'k_ndve_l\[\] = \{(.*?)\};', src, re.S).group(1))
+        kinds = re.findall(
+            r"NK_(\w+)", re.search(r"enum \{ (NK_PACK[^}]*)\}", src).group(1)
+        )
+        shape = [
+            tuple(map(int, t))
+            for t in re.findall(
+                r"\{(\d+), (\d+), (\d+)\}",
+                re.search(r"k_ndve_shape\[NK_N\]\[3\] = \{(.*)\};", src).group(1),
+            )
+        ]
+        layers = re.findall(
+            r"\{NK_(\w+), [^{}]*?, (\d+)\}",
+            re.search(r"k_ndve_l\[\] = \{(.*?)\};", src, re.S).group(1),
+        )
         w, b, o = {}, {}, 0
         for i, (k, p) in enumerate(layers[1:], 1):
             taps, ki, n = shape[kinds.index(k)]
-            w[int(p)] = o; o += (taps * ki * n * 2 + 255) & ~255
-            b[int(p)] = o; o += n * 2 if i == len(layers) - 1 else (n * 2 + 255) & ~255
-        self.assertEqual([w[p] for p in range(1, 13)], [0x0, 0x1300, 0x2600, 0x3700, 0x8000, 0xc100, 0x1e200, 0x30300, 0x34400, 0x38d00, 0x39e00, 0x3b100])
-        self.assertEqual([b[p] for p in range(1, 13)], [0x1200, 0x2500, 0x3600, 0x7f00, 0xc000, 0x1e100, 0x30200, 0x34300, 0x38c00, 0x39d00, 0x3b000, 0x3c300])
-        self.assertEqual(o, int(re.search(r'NDVE_WBYTES = (0x[0-9a-f]+)', src).group(1), 16))
-        self.assertEqual(o, 0x3c320)
+            w[int(p)] = o
+            o += (taps * ki * n * 2 + 255) & ~255
+            b[int(p)] = o
+            o += n * 2 if i == len(layers) - 1 else (n * 2 + 255) & ~255
+        self.assertEqual(
+            [w[p] for p in range(1, 13)],
+            [
+                0x0,
+                0x1300,
+                0x2600,
+                0x3700,
+                0x8000,
+                0xC100,
+                0x1E200,
+                0x30300,
+                0x34400,
+                0x38D00,
+                0x39E00,
+                0x3B100,
+            ],
+        )
+        self.assertEqual(
+            [b[p] for p in range(1, 13)],
+            [
+                0x1200,
+                0x2500,
+                0x3600,
+                0x7F00,
+                0xC000,
+                0x1E100,
+                0x30200,
+                0x34300,
+                0x38C00,
+                0x39D00,
+                0x3B000,
+                0x3C300,
+            ],
+        )
+        self.assertEqual(
+            o, int(re.search(r"NDVE_WBYTES = (0x[0-9a-f]+)", src).group(1), 16)
+        )
+        self.assertEqual(o, 0x3C320)
 
-    def test_safe_math(self):   # the epilogues' additions in the game's order, nothing contracted: the pragma comes before anything else
-        self.assertTrue(ENGINE.read_text().split('\n#pragma METAL fp math_mode(safe)\n')[0].lstrip().startswith('//'))
+    def test_safe_math(
+        self,
+    ):  # the epilogues' additions in the game's order, nothing contracted: the pragma comes before anything else
+        self.assertTrue(
+            ENGINE.read_text()
+            .split("\n#pragma METAL fp math_mode(safe)\n")[0]
+            .lstrip()
+            .startswith("//")
+        )
 
 
-@unittest.skipUnless(shutil.which('xcrun') and shutil.which('clang'), 'needs Xcode')
+@unittest.skipUnless(shutil.which("xcrun") and shutil.which("clang"), "needs Xcode")
 class EngineOnGpu(unittest.TestCase):
     def test_bit_exact_with_the_translated_hmma(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             # the engine as the host build compiles it (host_msl.py), the references with the chain's flags (test_dmsh_hmma.compile_and_run)
-            subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-o', str(d / 'eng.metallib'), str(ENGINE)], check=True)
-            (d / 'ref.metal').write_text('#pragma METAL fp math_mode(safe)\n' + hmma_msl(HEAD + HELPER + REF))
-            subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-c', '-O1', '-fpreserve-invariance', str(d / 'ref.metal'), '-o', str(d / 'ref.air')], check=True)
-            subprocess.run(['xcrun', '-sdk', 'macosx', 'metallib', str(d / 'ref.air'), '-o', str(d / 'ref.metallib')], check=True)
-            (d / 'run.m').write_text(RUNNER)
-            subprocess.run(['clang', '-fobjc-arc', '-O1', str(d / 'run.m'), '-framework', 'Metal', '-framework', 'Foundation', '-o', str(d / 'run')], check=True)
-            r = subprocess.run([str(d / 'run'), str(d / 'eng.metallib'), str(d / 'ref.metallib')], capture_output=True, text=True)
-            if r.returncode == 2: self.skipTest(r.stdout.strip())
+            subprocess.run(
+                [
+                    "xcrun",
+                    "-sdk",
+                    "macosx",
+                    "metal",
+                    "-o",
+                    str(d / "eng.metallib"),
+                    str(ENGINE),
+                ],
+                check=True,
+            )
+            (d / "ref.metal").write_text(
+                "#pragma METAL fp math_mode(safe)\n" + hmma_msl(HEAD + HELPER + REF)
+            )
+            subprocess.run(
+                [
+                    "xcrun",
+                    "-sdk",
+                    "macosx",
+                    "metal",
+                    "-c",
+                    "-O1",
+                    "-fpreserve-invariance",
+                    str(d / "ref.metal"),
+                    "-o",
+                    str(d / "ref.air"),
+                ],
+                check=True,
+            )
+            subprocess.run(
+                [
+                    "xcrun",
+                    "-sdk",
+                    "macosx",
+                    "metallib",
+                    str(d / "ref.air"),
+                    "-o",
+                    str(d / "ref.metallib"),
+                ],
+                check=True,
+            )
+            (d / "run.m").write_text(RUNNER)
+            subprocess.run(
+                [
+                    "clang",
+                    "-fobjc-arc",
+                    "-O1",
+                    str(d / "run.m"),
+                    "-framework",
+                    "Metal",
+                    "-framework",
+                    "Foundation",
+                    "-o",
+                    str(d / "run"),
+                ],
+                check=True,
+            )
+            r = subprocess.run(
+                [str(d / "run"), str(d / "eng.metallib"), str(d / "ref.metallib")],
+                capture_output=True,
+                text=True,
+            )
+            if r.returncode == 2:
+                self.skipTest(r.stdout.strip())
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

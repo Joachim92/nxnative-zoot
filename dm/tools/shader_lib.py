@@ -20,44 +20,73 @@
 #        shader_lib.py cat <lib> <name>                one file's bytes on standard output
 #        shader_lib.py subset <lib> <out.img> [--skip-suffix S]...  a new image without .metal sources and build reports, as an app carries it
 # <lib> is the path b-<chain>, with or without .img.
-import argparse, builtins, os, shutil, sys
+import argparse
+import builtins
+import os
+import shutil
+import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import romfs
 
-ALIGN = 16   # of each file's data: the file is mapped by pages, so its first byte's alignment is its offset's in the image
-STAMP = 'inputs.tsv'   # dmsh_chain.py STAMP
-APP_SUFFIXES = ('.metallib', '.json', '.tsv')   # what the host reads (not the Mac build's .metal sources)
-APP_LEAVE_OUT = ('_b_build.json',)   # dmsh_build.py's report, for the tools
-PULLING, PULLING_LEFT_OUT = '_bp.metallib', '_bp_left_out'   # dmsh_pull.py's libraries (build_ipa.sh decides who wants them), and the marker of an image without them
+ALIGN = 16  # of each file's data: the file is mapped by pages, so its first byte's alignment is its offset's in the image
+STAMP = "inputs.tsv"  # dmsh_chain.py STAMP
+APP_SUFFIXES = (
+    ".metallib",
+    ".json",
+    ".tsv",
+)  # what the host reads (not the Mac build's .metal sources)
+APP_LEAVE_OUT = ("_b_build.json",)  # dmsh_build.py's report, for the tools
+PULLING, PULLING_LEFT_OUT = (
+    "_bp.metallib",
+    "_bp_left_out",
+)  # dmsh_pull.py's libraries (build_ipa.sh decides who wants them), and the marker of an image without them
 
 
 def folder_of(lib):
     s = os.fspath(lib)
-    return s[:-4] if s.endswith('.img') else s
+    return s[:-4] if s.endswith(".img") else s
 
 
-def image_of(lib): return folder_of(lib) + '.img'
-def name_of(lib): return os.path.basename(os.path.normpath(folder_of(lib)))   # b-<chain>, as the headers of c1_full.tsv and cb_extent.tsv name it
+def image_of(lib):
+    return folder_of(lib) + ".img"
+
+
+def name_of(lib):
+    return os.path.basename(
+        os.path.normpath(folder_of(lib))
+    )  # b-<chain>, as the headers of c1_full.tsv and cb_extent.tsv name it
 
 
 def view(lib):
     """lib as a romfs.Path to read from (the state table at the top of this file). A path that does not exist gives the folder's, whose glob is empty and whose reads fail as they did"""
     folder, image = folder_of(lib), image_of(lib)
-    if os.path.isfile(image) and not os.path.isfile(os.path.join(folder, STAMP)): return romfs.Path(image)
+    if os.path.isfile(image) and not os.path.isfile(os.path.join(folder, STAMP)):
+        return romfs.Path(image)
     return romfs.Path(folder)
 
 
-def exists(lib): return os.path.isdir(folder_of(lib)) or os.path.isfile(image_of(lib))
+def exists(lib):
+    return os.path.isdir(folder_of(lib)) or os.path.isfile(image_of(lib))
 
 
-def read_stamp(lib):   # {'game': title ID, 'inputs': digest} of a library, a folder or its image (dmsh_chain.py write_stamp writes it); {} when it has none
-    try: return dict(l.split('\t', 1) for l in (view(lib) / STAMP).read_text().splitlines() if '\t' in l and not l.startswith('#'))
-    except OSError: return {}
+def read_stamp(
+    lib,
+):  # {'game': title ID, 'inputs': digest} of a library, a folder or its image (dmsh_chain.py write_stamp writes it); {} when it has none
+    try:
+        return dict(
+            l.split("\t", 1)
+            for l in (view(lib) / STAMP).read_text().splitlines()
+            if "\t" in l and not l.startswith("#")
+        )
+    except OSError:
+        return {}
 
 
-def table_head(lib):   # the header c1_full.tsv / cb_extent.tsv start with: the library's chain version (the folder's name, for an image too) and its inputs ("none" with no stamp, which nothing takes)
-    return f'# chain {name_of(lib)} inputs {read_stamp(lib).get("inputs", "none")}'
+def table_head(
+    lib,
+):  # the header c1_full.tsv / cb_extent.tsv start with: the library's chain version (the folder's name, for an image too) and its inputs ("none" with no stamp, which nothing takes)
+    return f"# chain {name_of(lib)} inputs {read_stamp(lib).get('inputs', 'none')}"
 
 
 def _names(folder):
@@ -65,39 +94,64 @@ def _names(folder):
     out = {}
     with os.scandir(folder) as it:
         for e in it:
-            if e.name.startswith('.') or '.tmp' in e.name: continue
-            if e.is_dir(follow_symlinks=False): raise ValueError(f'{e.path} is a folder: a shader library holds only files')
-            st = e.stat(); out[e.name] = (st.st_size, st.st_mtime_ns)
+            if e.name.startswith(".") or ".tmp" in e.name:
+                continue
+            if e.is_dir(follow_symlinks=False):
+                raise ValueError(
+                    f"{e.path} is a folder: a shader library holds only files"
+                )
+            st = e.stat()
+            out[e.name] = (st.st_size, st.st_mtime_ns)
     return out
 
 
 def write(files, dst):
     """files: {name: path to read (a romfs path may name a file inside an image), the bytes, or a function returning them (read only when its file is written: dmsh_build.py's outputs staged in the
     shader cache, so that no library is held in memory whole)} → the image dst, by way of dst.part. A stopped write leaves only the .part, and an image is whole or absent"""
-    part = dst + '.part'
+    part = dst + ".part"
     names = sorted((n.encode() for n in files))
     ents, off = [], romfs.HEAD.size
-    with builtins.open(part, 'wb') as out:
-        out.write(b'\0' * off)
+    with builtins.open(part, "wb") as out:
+        out.write(b"\0" * off)
         for name in names:
             off += -off % ALIGN
             out.seek(off)
             n, source = 0, files[name.decode()]
-            if callable(source): source = source()
-            if source is None: raise OSError(f'{name.decode()}: no bytes to write')
-            if isinstance(source, bytes): out.write(source); n = len(source)
-            elif not isinstance(source, (str, os.PathLike)): raise TypeError(f'{name.decode()}: {type(source).__name__} is not a path, bytes or a function')
+            if callable(source):
+                source = source()
+            if source is None:
+                raise OSError(f"{name.decode()}: no bytes to write")
+            if isinstance(source, bytes):
+                out.write(source)
+                n = len(source)
+            elif not isinstance(source, (str, os.PathLike)):
+                raise TypeError(
+                    f"{name.decode()}: {type(source).__name__} is not a path, bytes or a function"
+                )
             else:
-                with romfs.open(source, 'rb') as f:
-                    while b := f.read(8 << 20): out.write(b); n += len(b)
-            ents.append((name, off, n)); off += n
+                with romfs.open(source, "rb") as f:
+                    while b := f.read(8 << 20):
+                        out.write(b)
+                        n += len(b)
+            ents.append((name, off, n))
+            off += n
         out.seek(off)
-        pool, idx = bytearray(), bytearray(romfs.ENT.pack(1, len(names), 0, 0, 0, 0))   # entry 0, the root: its children are every other entry
+        pool, idx = (
+            bytearray(),
+            bytearray(romfs.ENT.pack(1, len(names), 0, 0, 0, 0)),
+        )  # entry 0, the root: its children are every other entry
         for name, a, b in ents:
-            idx += romfs.ENT.pack(a, b, len(pool), len(name), 1, 0); pool += name
-        out.write(idx); out.write(pool)
-        out.seek(0); out.write(romfs.HEAD.pack(romfs.MAGIC, off, len(idx) + len(pool), len(names) + 1))
-    romfs.Image(part)   # a read of it, as the host's check: nothing is published that a reader refuses
+            idx += romfs.ENT.pack(a, b, len(pool), len(name), 1, 0)
+            pool += name
+        out.write(idx)
+        out.write(pool)
+        out.seek(0)
+        out.write(
+            romfs.HEAD.pack(romfs.MAGIC, off, len(idx) + len(pool), len(names) + 1)
+        )
+    romfs.Image(
+        part
+    )  # a read of it, as the host's check: nothing is published that a reader refuses
     os.replace(part, dst)
 
 
@@ -107,83 +161,139 @@ def pack(lib, say=print, leave_out=False):
     folder, image = folder_of(lib), image_of(lib)
     try:
         before = _names(folder) if os.path.isdir(folder) else None
-        if before is not None and not before: os.rmdir(folder); before = None
-        if before is None and not os.path.isfile(image): return False
+        if before is not None and not before:
+            os.rmdir(folder)
+            before = None
+        if before is None and not os.path.isfile(image):
+            return False
         files = {n: os.path.join(folder, n) for n in before or ()}
-        if os.path.isfile(image) and (before is None or STAMP not in before):   # a partial build over a packed library, or the image alone
+        if os.path.isfile(image) and (
+            before is None or STAMP not in before
+        ):  # a partial build over a packed library, or the image alone
             with romfs.scandir(image) as it:
-                for e in it: files.setdefault(e.name, e.path)
+                for e in it:
+                    files.setdefault(e.name, e.path)
         pulling = [n for n in files if n.endswith(PULLING)]
-        if before is None and not (leave_out and pulling): return True
+        if before is None and not (leave_out and pulling):
+            return True
         if leave_out:
-            for n in pulling: del files[n]
-            files[PULLING_LEFT_OUT] = b'the pulling vertex libraries are left out: nothing in this build reads them (dm/tools/shader_lib.py)\n'
+            for n in pulling:
+                del files[n]
+            files[PULLING_LEFT_OUT] = (
+                b"the pulling vertex libraries are left out: nothing in this build reads them (dm/tools/shader_lib.py)\n"
+            )
         write(files, image)
-        if before is None: return True
-        if _names(folder) != before:   # a build wrote to it meanwhile: the folder is the newer one, and the next pack takes it
-            say(f'{folder} changed while it was packed: it stays a folder'); return True
+        if before is None:
+            return True
+        if (
+            _names(folder) != before
+        ):  # a build wrote to it meanwhile: the folder is the newer one, and the next pack takes it
+            say(f"{folder} changed while it was packed: it stays a folder")
+            return True
         shutil.rmtree(folder)
     except (OSError, ValueError) as e:
-        say(f'[RED] could not pack {folder}, it stays a folder: {e}')
-        try: os.unlink(image + '.part')
-        except OSError: pass
+        say(f"[RED] could not pack {folder}, it stays a folder: {e}")
+        try:
+            os.unlink(image + ".part")
+        except OSError:
+            pass
         return False
     return True
 
 
-def remove_image(lib):   # before a full build: its folder replaces the library, and a stopped build must not take old shaders for the ones it had not reached
-    for p in (image_of(lib), image_of(lib) + '.part'):
-        try: os.unlink(p)
-        except FileNotFoundError: pass
+def remove_image(
+    lib,
+):  # before a full build: its folder replaces the library, and a stopped build must not take old shaders for the ones it had not reached
+    for p in (image_of(lib), image_of(lib) + ".part"):
+        try:
+            os.unlink(p)
+        except FileNotFoundError:
+            pass
 
 
 def expand(lib):
     """The image back into a folder and the image removed, for a host from before this file (a kept host copy of the same chain). No build or run of the current sources needs it"""
     folder, image = folder_of(lib), image_of(lib)
-    if not os.path.isfile(image): return
-    work = folder + '.expand'
-    shutil.rmtree(work, ignore_errors=True); os.makedirs(work)
+    if not os.path.isfile(image):
+        return
+    work = folder + ".expand"
+    shutil.rmtree(work, ignore_errors=True)
+    os.makedirs(work)
     for p in romfs.Path(image).iterdir():
-        with builtins.open(os.path.join(work, p.name), 'wb') as out: out.write(p.read_bytes())
-    if os.path.isdir(folder):   # what a partial build made wins, as in pack
-        for n in _names(folder): os.replace(os.path.join(folder, n), os.path.join(work, n))
+        with builtins.open(os.path.join(work, p.name), "wb") as out:
+            out.write(p.read_bytes())
+    if os.path.isdir(folder):  # what a partial build made wins, as in pack
+        for n in _names(folder):
+            os.replace(os.path.join(folder, n), os.path.join(work, n))
         shutil.rmtree(folder)
-    os.rename(work, folder); os.unlink(image)
+    os.rename(work, folder)
+    os.unlink(image)
 
 
 def app_files(lib, skip_suffix=()):
     """{name: path} of what an app carries of the library: what the host reads, and of that what the build wants (build_ipa.sh leaves out the pulling vertex libraries when nothing uses them)"""
-    return {p.name: str(p) for p in view(lib).iterdir() if p.name.endswith(APP_SUFFIXES) and p.name not in APP_LEAVE_OUT and not p.name.startswith('.') and '.tmp' not in p.name and not p.name.endswith(tuple(skip_suffix) or ('\0',))}
+    return {
+        p.name: str(p)
+        for p in view(lib).iterdir()
+        if p.name.endswith(APP_SUFFIXES)
+        and p.name not in APP_LEAVE_OUT
+        and not p.name.startswith(".")
+        and ".tmp" not in p.name
+        and not p.name.endswith(tuple(skip_suffix) or ("\0",))
+    }
 
 
-def subset(lib, dst, skip_suffix=()):   # → the number of files in the image dst
+def subset(lib, dst, skip_suffix=()):  # → the number of files in the image dst
     files = app_files(lib, skip_suffix)
-    if not any(n.endswith('.metallib') for n in files): raise ValueError(f'no shader libraries at {lib}')
+    if not any(n.endswith(".metallib") for n in files):
+        raise ValueError(f"no shader libraries at {lib}")
     write(files, os.fspath(dst))
     return len(files)
 
 
-def has_library(lib): return next(view(lib).glob('*_b.metallib'), None) is not None
-def left_out_pulling(lib): return (view(lib) / PULLING_LEFT_OUT).is_file()   # whether a build that needs the pulling libraries must make them again
+def has_library(lib):
+    return next(view(lib).glob("*_b.metallib"), None) is not None
+
+
+def left_out_pulling(lib):
+    return (
+        view(lib) / PULLING_LEFT_OUT
+    ).is_file()  # whether a build that needs the pulling libraries must make them again
 
 
 def main():
-    ap = argparse.ArgumentParser(description='A game\'s shader libraries as one file, read in place')
-    ap.add_argument('cmd', choices=('pack', 'expand', 'path', 'has', 'cat', 'subset'))
-    ap.add_argument('lib'); ap.add_argument('arg', nargs='?')
-    ap.add_argument('--skip-suffix', action='append', default=[])
+    ap = argparse.ArgumentParser(
+        description="A game's shader libraries as one file, read in place"
+    )
+    ap.add_argument("cmd", choices=("pack", "expand", "path", "has", "cat", "subset"))
+    ap.add_argument("lib")
+    ap.add_argument("arg", nargs="?")
+    ap.add_argument("--skip-suffix", action="append", default=[])
     a = ap.parse_args()
-    if a.cmd == 'pack': return 0 if pack(a.lib) else 1
-    if a.cmd == 'expand': expand(a.lib); return 0
-    if a.cmd == 'path': print(view(a.lib)); return 0
-    if a.cmd == 'has': return 0 if has_library(a.lib) else 1
-    if a.cmd == 'cat':
-        try: sys.stdout.buffer.write((view(a.lib) / a.arg).read_bytes())
-        except OSError as e: sys.exit(f'[RED] {e}')
+    if a.cmd == "pack":
+        return 0 if pack(a.lib) else 1
+    if a.cmd == "expand":
+        expand(a.lib)
         return 0
-    try: print(f'{a.arg}: {subset(a.lib, a.arg, a.skip_suffix)} files, {os.path.getsize(a.arg)} bytes')
-    except (OSError, ValueError) as e: sys.exit(f'[RED] {e}')
+    if a.cmd == "path":
+        print(view(a.lib))
+        return 0
+    if a.cmd == "has":
+        return 0 if has_library(a.lib) else 1
+    if a.cmd == "cat":
+        try:
+            sys.stdout.buffer.write((view(a.lib) / a.arg).read_bytes())
+        except OSError as e:
+            sys.exit(f"[RED] {e}")
+        return 0
+    try:
+        print(
+            f"{a.arg}: {subset(a.lib, a.arg, a.skip_suffix)} files, {os.path.getsize(a.arg)} bytes"
+        )
+    except (OSError, ValueError) as e:
+        sys.exit(f"[RED] {e}")
     return 0
 
 
-if __name__ == '__main__': sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())

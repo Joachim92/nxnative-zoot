@@ -21,56 +21,89 @@
 # from four 16-byte constants in the read-only segment (key_from_setup). Update 1.0.7 (v458752) has 1.0.4's main. find_key tries those candidates first: on 1.0.4 / 1.0.7 the window search
 # finds nothing after millions of tries.
 # Usage: rpf6.py <main NSO> <file.rpf> [--extract <dir>] lists (or extracts) the files.
-import os, struct, sys, re
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../tools'))
+import os
+import re
+import struct
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../tools"))
 from romfs import open
 from uepak import aes_decrypt
 
-MAGIC, ENCRYPTED, RSC5, RSC85, ZSTD = b'RPF6', 0xfffffffd, b'RSC\x05', b'RSC\x85', b'\x28\xb5\x2f\xfd'
+MAGIC, ENCRYPTED, RSC5, RSC85, ZSTD = (
+    b"RPF6",
+    0xFFFFFFFD,
+    b"RSC\x05",
+    b"RSC\x85",
+    b"\x28\xb5\x2f\xfd",
+)
 ROUNDS = 16
+
 
 def joaat(s):
     """Jenkins one-at-a-time over the lower-case name: RAGE's name hash"""
     h = 0
     for ch in s.lower().encode():
-        h = (h + ch) & 0xffffffff; h = (h + (h << 10)) & 0xffffffff; h ^= h >> 6
-    h = (h + (h << 3)) & 0xffffffff; h ^= h >> 11
-    return (h + (h << 15)) & 0xffffffff
+        h = (h + ch) & 0xFFFFFFFF
+        h = (h + (h << 10)) & 0xFFFFFFFF
+        h ^= h >> 6
+    h = (h + (h << 3)) & 0xFFFFFFFF
+    h ^= h >> 11
+    return (h + (h << 15)) & 0xFFFFFFFF
+
 
 def decrypt(key, data):
     """RPF6's table encryption: AES-256 ECB applied 16 times (whole blocks only)"""
-    data = data[:len(data) // 16 * 16]
-    for _ in range(ROUNDS): data = aes_decrypt(key, data)
+    data = data[: len(data) // 16 * 16]
+    for _ in range(ROUNDS):
+        data = aes_decrypt(key, data)
     return data
+
 
 def is_root(d):
     """The root directory entry: hash 0, 0, first child 1 (the entries after it), at least one child"""
-    return len(d) >= 16 and struct.unpack_from('>3I', d) == (0, 0, 0x80000001) and struct.unpack_from('>I', d, 12)[0] > 0
+    return (
+        len(d) >= 16
+        and struct.unpack_from(">3I", d) == (0, 0, 0x80000001)
+        and struct.unpack_from(">I", d, 12)[0] > 0
+    )
+
 
 def header(path):
     """→ (entry count, name table offset, encrypted), or None when path is no RPF6"""
-    with open(path, 'rb') as f: h = f.read(16)
-    if len(h) < 16 or h[:4] != MAGIC: return None
-    n, names, tag = struct.unpack_from('>3I', h, 4)
+    with open(path, "rb") as f:
+        h = f.read(16)
+    if len(h) < 16 or h[:4] != MAGIC:
+        return None
+    n, names, tag = struct.unpack_from(">3I", h, 4)
     return n, names * 8, tag == ENCRYPTED
+
 
 def find_key(nso_path, rpf):
     """The AES key that decrypts rpf's first entry to the root directory: first the keys the key setup in main's code builds (key_from_setup: 1.0.4 / 1.0.7, a few candidates),
     then every 4-aligned 32-byte window (at least 24 distinct bytes) of main's read-only and data segments (1.0.0: one window, in the data segment; millions of tries)"""
     import nso
-    with open(nso_path, 'rb') as f: m = nso.load(f.read(), nso_path)
+
+    with open(nso_path, "rb") as f:
+        m = nso.load(f.read(), nso_path)
     img = bytes(m.image)
-    with open(rpf, 'rb') as f: f.seek(16); blk = f.read(16)
+    with open(rpf, "rb") as f:
+        f.seek(16)
+        blk = f.read(16)
     for k in key_from_setup(img, m.segments[0]):
-        if is_root(decrypt(k, blk)): return k
-    for mo, sz in m.segments[1:]:   # read-only, data
+        if is_root(decrypt(k, blk)):
+            return k
+    for mo, sz in m.segments[1:]:  # read-only, data
         for a in range(mo, mo + sz - 32, 4):
-            w = img[a:a + 32]
-            if len(set(w)) >= 24 and is_root(decrypt(w, blk)): return w
+            w = img[a : a + 32]
+            if len(set(w)) >= 24 and is_root(decrypt(w, blk)):
+                return w
     return None
 
+
 # The key setup's first instructions (1.0.0: main+0x21ec0c, 1.0.4: main+0x145d8c): cmp w1, #0; mov w8, #-3; csel w8, w8, w1, eq; cmn w8, #3; str w8, [x0]
-SETUP = struct.pack('<5I', 0x7100003f, 0x12800048, 0x1a810108, 0x31000d1f, 0xb9000008)
+SETUP = struct.pack("<5I", 0x7100003F, 0x12800048, 0x1A810108, 0x31000D1F, 0xB9000008)
+
 
 def key_from_setup(img, text):
     """Candidate keys from each key setup in main's code: after its b.ne, the function stores 64 bytes of 16-byte constants (adrp, then ldr q) at x0+8 (str q / stp q, through
@@ -80,97 +113,198 @@ def key_from_setup(img, text):
     at = img.find(SETUP, ts, ts + tl)
     while at >= 0:
         page, ctx, q, mem = {}, {0: 0}, {}, {}
-        for a in range(at + len(SETUP) + 4, min(at + 0x80, ts + tl), 4):   # past the b.ne
-            w = struct.unpack_from('<I', img, a)[0]
+        for a in range(
+            at + len(SETUP) + 4, min(at + 0x80, ts + tl), 4
+        ):  # past the b.ne
+            w = struct.unpack_from("<I", img, a)[0]
             rd, rn = w & 31, (w >> 5) & 31
-            if w & 0x9f000000 == 0x90000000:   # adrp
-                imm = ((w >> 29) & 3) | (((w >> 5) & 0x7ffff) << 2)
-                page[rd] = (a & ~0xfff) + ((imm - (1 << 21) if imm & (1 << 20) else imm) << 12); ctx.pop(rd, None)
-            elif w & 0xffe0ffe0 == 0xaa0003e0 and (w >> 16) & 31 in ctx: ctx[rd] = ctx[(w >> 16) & 31]   # mov xd, xm
-            elif w & 0xffc00000 == 0x91000000 and rn in ctx: ctx[rd] = ctx[rn] + ((w >> 10) & 0xfff)   # add xd, xn, #imm
-            elif w & 0xffc00000 == 0x3dc00000 and rn in page:   # ldr qt, [xn, #imm]
-                o = page[rn] + ((w >> 10) & 0xfff) * 16
-                q[rd] = img[o:o + 16]
-            elif w & 0xffe00c00 == 0x3c800c00 and rn in ctx and rd in q:   # str qt, [xn, #imm]!
-                imm = (w >> 12) & 0x1ff; ctx[rn] += imm - 0x200 if imm & 0x100 else imm; mem[ctx[rn]] = q[rd]
-            elif w & 0xffc00000 == 0x3d800000 and rn in ctx and rd in q: mem[ctx[rn] + ((w >> 10) & 0xfff) * 16] = q[rd]   # str qt, [xn, #imm]
-            elif w & 0xffc00000 == 0xad000000 and rn in ctx and rd in q and (w >> 10) & 31 in q:   # stp qt, qt2, [xn, #imm]
-                imm = (w >> 15) & 0x7f; o = ctx[rn] + (imm - 0x80 if imm & 0x40 else imm) * 16
+            if w & 0x9F000000 == 0x90000000:  # adrp
+                imm = ((w >> 29) & 3) | (((w >> 5) & 0x7FFFF) << 2)
+                page[rd] = (a & ~0xFFF) + (
+                    (imm - (1 << 21) if imm & (1 << 20) else imm) << 12
+                )
+                ctx.pop(rd, None)
+            elif w & 0xFFE0FFE0 == 0xAA0003E0 and (w >> 16) & 31 in ctx:
+                ctx[rd] = ctx[(w >> 16) & 31]  # mov xd, xm
+            elif w & 0xFFC00000 == 0x91000000 and rn in ctx:
+                ctx[rd] = ctx[rn] + ((w >> 10) & 0xFFF)  # add xd, xn, #imm
+            elif w & 0xFFC00000 == 0x3DC00000 and rn in page:  # ldr qt, [xn, #imm]
+                o = page[rn] + ((w >> 10) & 0xFFF) * 16
+                q[rd] = img[o : o + 16]
+            elif (
+                w & 0xFFE00C00 == 0x3C800C00 and rn in ctx and rd in q
+            ):  # str qt, [xn, #imm]!
+                imm = (w >> 12) & 0x1FF
+                ctx[rn] += imm - 0x200 if imm & 0x100 else imm
+                mem[ctx[rn]] = q[rd]
+            elif w & 0xFFC00000 == 0x3D800000 and rn in ctx and rd in q:
+                mem[ctx[rn] + ((w >> 10) & 0xFFF) * 16] = q[rd]  # str qt, [xn, #imm]
+            elif (
+                w & 0xFFC00000 == 0xAD000000
+                and rn in ctx
+                and rd in q
+                and (w >> 10) & 31 in q
+            ):  # stp qt, qt2, [xn, #imm]
+                imm = (w >> 15) & 0x7F
+                o = ctx[rn] + (imm - 0x80 if imm & 0x40 else imm) * 16
                 mem[o], mem[o + 16] = q[rd], q[(w >> 10) & 31]
-            elif w & 0xfc000000 in (0x14000000, 0x94000000) or w & 0xff000010 == 0x54000000: break   # b, bl, b.cond: the stores are done
+            elif (
+                w & 0xFC000000 in (0x14000000, 0x94000000)
+                or w & 0xFF000010 == 0x54000000
+            ):
+                break  # b, bl, b.cond: the stores are done
         if all(o in mem for o in range(8, 0x48, 16)):
-            words = struct.unpack('<8Q', b''.join(mem[o] for o in range(8, 0x48, 16)))
-            if all(v >> 32 == 0 for v in words): yield struct.pack('>8I', *words)
+            words = struct.unpack("<8Q", b"".join(mem[o] for o in range(8, 0x48, 16)))
+            if all(v >> 32 == 0 for v in words):
+                yield struct.pack(">8I", *words)
         at = img.find(SETUP, at + 4, ts + tl)
+
 
 class Rpf:
     def __init__(self, path, key):
         h = header(path)
-        if h is None: raise ValueError(f'{path}: no RPF6 archive')
+        if h is None:
+            raise ValueError(f"{path}: no RPF6 archive")
         self.path, self.key, (n, names_at, enc) = path, key, h
-        with open(path, 'rb') as f:
-            f.seek(16); t = f.read((n * 20 + 15) // 16 * 16)
-            f.seek(names_at); nt = f.read()
-        if enc: t, nt = decrypt(key, t), decrypt(key, nt)
-        if not is_root(t): raise ValueError(f'{path}: the first entry is no root directory (wrong key?)')
-        self.raw = [struct.unpack_from('>5I', t, 20 * i) for i in range(n)]
-        names = {joaat(s.decode()): s.decode() for s in re.findall(rb'[\x20-\x7e]{1,255}(?=\0)', nt)}
-        self.files = []   # (path, offset, stored length, length (None for a resource), compressed, resource flags (None for a plain file))
+        with open(path, "rb") as f:
+            f.seek(16)
+            t = f.read((n * 20 + 15) // 16 * 16)
+            f.seek(names_at)
+            nt = f.read()
+        if enc:
+            t, nt = decrypt(key, t), decrypt(key, nt)
+        if not is_root(t):
+            raise ValueError(
+                f"{path}: the first entry is no root directory (wrong key?)"
+            )
+        self.raw = [struct.unpack_from(">5I", t, 20 * i) for i in range(n)]
+        names = {
+            joaat(s.decode()): s.decode()
+            for s in re.findall(rb"[\x20-\x7e]{1,255}(?=\0)", nt)
+        }
+        self.files = []  # (path, offset, stored length, length (None for a resource), compressed, resource flags (None for a plain file))
+
         def walk(i, prefix):
             h, a, b, c, _ = self.raw[i]
-            name = names.get(h, f'#{h:08x}')
+            name = names.get(h, f"#{h:08x}")
             if b & 0x80000000:
-                first, count = b & 0x7fffffff, c
-                if first + count > n: raise ValueError(f'{path}: directory entry {i} runs past the table')
-                for j in range(first, first + count): walk(j, prefix + name + '/' if i else '')
-            elif c & 0x80000000: self.files.append((prefix + name, (b & 0x7fffff00) * 8, a & 0x7fffffff, None, bool(c & 0x40000000), c))
-            else: self.files.append((prefix + name, (b & 0x7fffffff) * 8, a & 0x7fffffff, c & 0x3fffffff, bool(c & 0x40000000), None))
-        walk(0, '')
+                first, count = b & 0x7FFFFFFF, c
+                if first + count > n:
+                    raise ValueError(f"{path}: directory entry {i} runs past the table")
+                for j in range(first, first + count):
+                    walk(j, prefix + name + "/" if i else "")
+            elif c & 0x80000000:
+                self.files.append(
+                    (
+                        prefix + name,
+                        (b & 0x7FFFFF00) * 8,
+                        a & 0x7FFFFFFF,
+                        None,
+                        bool(c & 0x40000000),
+                        c,
+                    )
+                )
+            else:
+                self.files.append(
+                    (
+                        prefix + name,
+                        (b & 0x7FFFFFFF) * 8,
+                        a & 0x7FFFFFFF,
+                        c & 0x3FFFFFFF,
+                        bool(c & 0x40000000),
+                        None,
+                    )
+                )
+
+        walk(0, "")
 
     def read(self, f, entry, zstd):
         name, off, stored, size, comp, rflags = entry
-        f.seek(off); d = f.read(stored)
-        if len(d) != stored: raise ValueError(f'{self.path}/{name}: cut off ({len(d)} of {stored} bytes)')
-        if rflags is not None:   # a resource: RSC5 or RSC85 header, then its data
-            if d[:4] not in (RSC5, RSC85): raise ValueError(f'{self.path}/{name}: a resource entry, but no RSC5 / RSC85 header at {off:#x}')
-            if struct.unpack_from('<I', d, 8)[0] != rflags: raise ValueError(f'{self.path}/{name}: the resource header\'s flags differ from the entry\'s')
-            d = d[16 if d[:4] == RSC85 else 12:]
-        if not comp and rflags is None: return d
+        f.seek(off)
+        d = f.read(stored)
+        if len(d) != stored:
+            raise ValueError(
+                f"{self.path}/{name}: cut off ({len(d)} of {stored} bytes)"
+            )
+        if rflags is not None:  # a resource: RSC5 or RSC85 header, then its data
+            if d[:4] not in (RSC5, RSC85):
+                raise ValueError(
+                    f"{self.path}/{name}: a resource entry, but no RSC5 / RSC85 header at {off:#x}"
+                )
+            if struct.unpack_from("<I", d, 8)[0] != rflags:
+                raise ValueError(
+                    f"{self.path}/{name}: the resource header's flags differ from the entry's"
+                )
+            d = d[16 if d[:4] == RSC85 else 12 :]
+        if not comp and rflags is None:
+            return d
         u = unpack(d, zstd)
-        if u is None and comp and size is not None:   # raw deflate, as on the consoles (audio_switch.rpf's .dat / .dat15 / .dat46 config files): kept only at the entry's length
+        if (
+            u is None and comp and size is not None
+        ):  # raw deflate, as on the consoles (audio_switch.rpf's .dat / .dat15 / .dat46 config files): kept only at the entry's length
             import zlib
-            try: u = zlib.decompressobj(-15).decompress(d)
-            except zlib.error: u = None
-            if u is not None and len(u) != size: u = None
-        if u is None and self.key:   # a script (.wsc): encrypted like the tables, then compressed
-            u = unpack(decrypt(self.key, d) + d[len(d) // 16 * 16:], zstd)
+
+            try:
+                u = zlib.decompressobj(-15).decompress(d)
+            except zlib.error:
+                u = None
+            if u is not None and len(u) != size:
+                u = None
+        if (
+            u is None and self.key
+        ):  # a script (.wsc): encrypted like the tables, then compressed
+            u = unpack(decrypt(self.key, d) + d[len(d) // 16 * 16 :], zstd)
         if u is None:
-            if not comp: return d   # a resource stored as is
-            raise ValueError(f'{self.path}/{name}: compressed, but neither a zstd frame nor a zlib stream, also after decryption')
-        if size is not None and len(u) != size: raise ValueError(f'{self.path}/{name}: {len(u)} bytes decoded, the entry says {size}')
+            if not comp:
+                return d  # a resource stored as is
+            raise ValueError(
+                f"{self.path}/{name}: compressed, but neither a zstd frame nor a zlib stream, also after decryption"
+            )
+        if size is not None and len(u) != size:
+            raise ValueError(
+                f"{self.path}/{name}: {len(u)} bytes decoded, the entry says {size}"
+            )
         return u
+
 
 def unpack(d, zstd):
     """The decoded data when d is a zstd frame or a zlib stream, else None. Both occur: most files are zstd, some resources zlib (cero/fragments.rpf's .wedt, the RSC\\x85 ones)"""
-    if d[:4] == ZSTD: return zstd.decompress(d)
-    if len(d) >= 2 and d[0] & 0xf == 8 and d[0] >> 4 <= 7 and (d[0] << 8 | d[1]) % 31 == 0:
+    if d[:4] == ZSTD:
+        return zstd.decompress(d)
+    if (
+        len(d) >= 2
+        and d[0] & 0xF == 8
+        and d[0] >> 4 <= 7
+        and (d[0] << 8 | d[1]) % 31 == 0
+    ):
         import zlib
-        try: return zlib.decompressobj().decompress(d)
-        except zlib.error: return None
+
+        try:
+            return zlib.decompressobj().decompress(d)
+        except zlib.error:
+            return None
     return None
 
-if __name__ == '__main__':
-    if len(sys.argv) < 3: sys.exit(__doc__ or 'usage: rpf6.py <main NSO> <file.rpf> [--extract <dir>]')
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3:
+        sys.exit(__doc__ or "usage: rpf6.py <main NSO> <file.rpf> [--extract <dir>]")
     key = find_key(sys.argv[1], sys.argv[2])
-    if key is None: sys.exit(f'[RED] no window of main opens {sys.argv[2]}')
+    if key is None:
+        sys.exit(f"[RED] no window of main opens {sys.argv[2]}")
     r = Rpf(sys.argv[2], key)
-    out = sys.argv[sys.argv.index('--extract') + 1] if '--extract' in sys.argv else None
+    out = sys.argv[sys.argv.index("--extract") + 1] if "--extract" in sys.argv else None
     if out:
         from shader_split import zstd_mod
+
         z = zstd_mod()
-    with open(r.path, 'rb') as f:
+    with open(r.path, "rb") as f:
         for e in r.files:
-            print(f'{"rsc" if e[3] is None else e[3]:>10} {"z" if e[4] else "-"} {e[0]}')
+            print(
+                f"{'rsc' if e[3] is None else e[3]:>10} {'z' if e[4] else '-'} {e[0]}"
+            )
             if out:
-                p = os.path.join(out, e[0]); os.makedirs(os.path.dirname(p), exist_ok=True)
-                with open(p, 'wb') as g: g.write(r.read(f, e, z))
+                p = os.path.join(out, e[0])
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "wb") as g:
+                    g.write(r.read(f, e, z))

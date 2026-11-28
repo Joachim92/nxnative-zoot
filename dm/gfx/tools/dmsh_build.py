@@ -11,8 +11,33 @@
 # Build output: <key>_b.metallib, <key>_b.json (replay reflection, including drv_reads, the runtime read offsets into driver segments c0 / c2), <key>_b.metal (MSL)
 # Final summary: success / failure counts and the distribution of reasons; distribution of driver segment read offsets (those outside the range the replay layer can fill are listed separately);
 # a [RED] line per shader that built but lost something (shader_regressions.report_losses), which does not change the exit status
-import atexit, inspect, multiprocessing, os, re, sys, json, mmap, struct, hashlib, shutil, subprocess, tempfile, time, collections, threading, concurrent.futures as cf
-import dmsh_geometry, dmsh_tess, dmsh_atomic, dmsh_wide, dmsh_meshstage, dmsh_rewrite, dmsh_reflect, dmsh_entry, dmsh_abi as abi  # abi: the driver segment layout and the binding kinds the host shares (dm/gfx/nvn/dmsh_abi.h)
+import atexit
+import collections
+import concurrent.futures as cf
+import hashlib
+import inspect
+import json
+import mmap
+import multiprocessing
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+import dmsh_abi as abi
+import dmsh_atomic
+import dmsh_entry
+import dmsh_geometry  # abi: the driver segment layout and the binding kinds the host shares (dm/gfx/nvn/dmsh_abi.h)
+import dmsh_meshstage
+import dmsh_reflect
+import dmsh_rewrite
+import dmsh_tess
+import dmsh_wide
 
 DM_ROOT = os.environ.get("DM_ROOT") or os.path.expanduser(
     "~/dm-work"
@@ -22,7 +47,19 @@ dm_dir, out = sys.argv[1:3]
 want = set(sys.argv[3:])
 cache_root = out
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import dmsh_chain, dmsh_fetch, dmsh_facts, dmsh_mtlcache, dmsh_pch, dmsh_vin, dmsh_pull, dmsh_side, dmsh_mesh, dmsh_ampere, shader_regressions, shader_cache, tool_lock  # translation chain version: verify the tools against the lock file first; build output goes into b-<V>/
+import dmsh_ampere
+import dmsh_chain  # translation chain version: verify the tools against the lock file first; build output goes into b-<V>/
+import dmsh_facts
+import dmsh_fetch
+import dmsh_mesh
+import dmsh_mtlcache
+import dmsh_pch
+import dmsh_pull
+import dmsh_side
+import dmsh_vin
+import shader_cache
+import shader_regressions
+import tool_lock
 
 _bad = tool_lock.check_tools()
 if _bad:
@@ -57,7 +94,8 @@ if os.environ.get("IOSOUT") or os.environ.get("DMSH_TARGETS", "mac") != "mac":
     sys.exit(
         "[RED] shader builds support only macOS; remove IOSOUT and use DMSH_TARGETS=mac"
     )
-import shader_lib, romfs  # dm/tools (on the path shader_regressions puts it): the library's image, which this build writes (publish_library)
+import romfs
+import shader_lib  # dm/tools (on the path shader_regressions puts it): the library's image, which this build writes (publish_library)
 
 for _d in [
     out

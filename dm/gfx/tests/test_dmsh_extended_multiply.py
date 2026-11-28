@@ -1,20 +1,21 @@
 """Extended multiplication (dmsh_rewrite.py mul_extended): scalar spvMulExtended calls reach overloads outside spirv-cross's optnone template, and on this Mac's GPU their low and
 high halves match 64-bit products for literal (power of two or not) and variable multipliers, unsigned and signed, including overflow; vector calls keep the template."""
+
 import ast
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[1] / 'tools'
+TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
-from dmsh_rewrite import mul_extended   # noqa: E402
+from dmsh_rewrite import mul_extended  # noqa: E402
 
 # spirv-cross's helper as it writes it, and its result structs
-HEAD = '''#include <metal_stdlib>
+HEAD = """#include <metal_stdlib>
 using namespace metal;
 struct U { uint lo; uint hi; };
 struct S { int lo; int hi; };
@@ -26,9 +27,9 @@ template<typename T, typename U, typename V>
     return T{U(l * r), U(mulhi(l, r))};
 }
 
-'''
+"""
 # multiplies by 4042322161 (a division constant), 3, 16 (high word only, as Ocarina's address math), 0x80000000, a variable, signed by -7 and a variable, and a vector by a variable
-KERNEL = '''kernel void check(device const uint2* input [[buffer(0)]], device uint* output [[buffer(1)]], uint i [[thread_position_in_grid]])
+KERNEL = """kernel void check(device const uint2* input [[buffer(0)]], device uint* output [[buffer(1)]], uint i [[thread_position_in_grid]])
 {
     uint2 x = input[i];
     U a = spvMulExtended<U, uint>(uint(x.x), 4042322161u);
@@ -43,8 +44,8 @@ KERNEL = '''kernel void check(device const uint2* input [[buffer(0)]], device ui
     o[0] = a.lo; o[1] = a.hi; o[2] = b.lo; o[3] = b.hi; o[4] = c; o[5] = d.lo; o[6] = d.hi; o[7] = e.lo; o[8] = e.hi;
     o[9] = as_type<uint>(f.lo); o[10] = as_type<uint>(f.hi); o[11] = as_type<uint>(g.lo); o[12] = as_type<uint>(g.hi); o[13] = h.lo.x; o[14] = h.hi.x; o[15] = h.hi.y;
 }
-'''
-RUNNER = r'''#import <Metal/Metal.h>
+"""
+RUNNER = r"""#import <Metal/Metal.h>
 #include <stdint.h>
 #include <stdio.h>
 int main(int argc, char **argv) {
@@ -85,53 +86,127 @@ int main(int argc, char **argv) {
     return 0;
  }
 }
-'''
+"""
 
 
 class ExtendedMultiply(unittest.TestCase):
     def test_overloads_follow_the_helper(self):
         out = mul_extended(HEAD + KERNEL)
-        self.assertIn('[[clang::optnone]] T spvMulExtended(V l, V r)', out)
-        self.assertIn('T spvMulExtended(uint l, uint r) { ulong p = ulong(l) * ulong(r); return T{U(p), U(p >> 32)}; }', out)
-        self.assertIn('T spvMulExtended(int l, int r) { long p = long(l) * long(r); return T{U(p), U(p >> 32)}; }', out)
-        self.assertLess(out.index('mulhi(l, r)'), out.index('spvMulExtended(uint l'))
-        self.assertTrue(out.endswith(KERNEL))   # calls are left as they are
-        self.assertNotIn('mulhi', out.replace('U(mulhi(l, r))', ''))
+        self.assertIn("[[clang::optnone]] T spvMulExtended(V l, V r)", out)
+        self.assertIn(
+            "T spvMulExtended(uint l, uint r) { ulong p = ulong(l) * ulong(r); return T{U(p), U(p >> 32)}; }",
+            out,
+        )
+        self.assertIn(
+            "T spvMulExtended(int l, int r) { long p = long(l) * long(r); return T{U(p), U(p >> 32)}; }",
+            out,
+        )
+        self.assertLess(out.index("mulhi(l, r)"), out.index("spvMulExtended(uint l"))
+        self.assertTrue(out.endswith(KERNEL))  # calls are left as they are
+        self.assertNotIn("mulhi", out.replace("U(mulhi(l, r))", ""))
         self.assertEqual(mul_extended(out), out)
 
     def test_no_helper_changed_helper_or_two_helpers_unchanged(self):
-        for src in (KERNEL, HEAD.replace('U(mulhi(l, r))', 'U(mulhi(l, r) + 1)') + KERNEL, HEAD + HEAD + KERNEL,
-                    HEAD.replace('[[clang::optnone]] ', '') + KERNEL):
+        for src in (
+            KERNEL,
+            HEAD.replace("U(mulhi(l, r))", "U(mulhi(l, r) + 1)") + KERNEL,
+            HEAD + HEAD + KERNEL,
+            HEAD.replace("[[clang::optnone]] ", "") + KERNEL,
+        ):
             self.assertEqual(mul_extended(src), src)
 
-    @unittest.skipUnless(shutil.which('xcrun') and shutil.which('clang'), 'needs Xcode and Metal')
+    @unittest.skipUnless(
+        shutil.which("xcrun") and shutil.which("clang"), "needs Xcode and Metal"
+    )
     def test_gpu_matches_64_bit_products(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / 'test.metal').write_text(mul_extended(HEAD + KERNEL))
-            (root / 'run.m').write_text(RUNNER)
-            for sdk in ('macosx',):
-                subprocess.run(['xcrun', '-sdk', sdk, 'metal', '-c', '-O2', '-fpreserve-invariance', str(root / 'test.metal'), '-o', str(root / f'{sdk}.air')], check=True, capture_output=True)
-            subprocess.run(['xcrun', '-sdk', 'macosx', 'metallib', str(root / 'macosx.air'), '-o', str(root / 'test.metallib')], check=True, capture_output=True)
-            subprocess.run(['clang', '-fobjc-arc', '-O1', str(root / 'run.m'), '-framework', 'Metal', '-framework', 'Foundation', '-o', str(root / 'run')], check=True, capture_output=True)
-            r = subprocess.run([str(root / 'run'), str(root / 'test.metallib')], capture_output=True, text=True)
-            if r.returncode == 2: self.skipTest('no Metal device')
+            (root / "test.metal").write_text(mul_extended(HEAD + KERNEL))
+            (root / "run.m").write_text(RUNNER)
+            for sdk in ("macosx",):
+                subprocess.run(
+                    [
+                        "xcrun",
+                        "-sdk",
+                        sdk,
+                        "metal",
+                        "-c",
+                        "-O2",
+                        "-fpreserve-invariance",
+                        str(root / "test.metal"),
+                        "-o",
+                        str(root / f"{sdk}.air"),
+                    ],
+                    check=True,
+                    capture_output=True,
+                )
+            subprocess.run(
+                [
+                    "xcrun",
+                    "-sdk",
+                    "macosx",
+                    "metallib",
+                    str(root / "macosx.air"),
+                    "-o",
+                    str(root / "test.metallib"),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                [
+                    "clang",
+                    "-fobjc-arc",
+                    "-O1",
+                    str(root / "run.m"),
+                    "-framework",
+                    "Metal",
+                    "-framework",
+                    "Foundation",
+                    "-o",
+                    str(root / "run"),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            r = subprocess.run(
+                [str(root / "run"), str(root / "test.metallib")],
+                capture_output=True,
+                text=True,
+            )
+            if r.returncode == 2:
+                self.skipTest("no Metal device")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    @unittest.skipUnless(shutil.which('xcrun'), 'needs Xcode and Metal')
+    @unittest.skipUnless(shutil.which("xcrun"), "needs Xcode and Metal")
     def test_overloads_are_called(self):
         # the scalar calls reach the overloads: the compiled kernel has no optnone call left for them, only the vector one
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / 'test.metal').write_text(mul_extended(HEAD + KERNEL))
-            subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-S', '-emit-llvm', '-O2', str(root / 'test.metal'), '-o', str(root / 'test.ll')], check=True, capture_output=True)
-            ll = (root / 'test.ll').read_text()
-            body = ll[ll.index('@check('):]
-            body = body[:body.index('\n}\n')]
-            calls = re.findall(r'call [^@]*@(\S*spvMulExtended\S*)\(', body)
+            (root / "test.metal").write_text(mul_extended(HEAD + KERNEL))
+            subprocess.run(
+                [
+                    "xcrun",
+                    "-sdk",
+                    "macosx",
+                    "metal",
+                    "-S",
+                    "-emit-llvm",
+                    "-O2",
+                    str(root / "test.metal"),
+                    "-o",
+                    str(root / "test.ll"),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            ll = (root / "test.ll").read_text()
+            body = ll[ll.index("@check(") :]
+            body = body[: body.index("\n}\n")]
+            calls = re.findall(r"call [^@]*@(\S*spvMulExtended\S*)\(", body)
             self.assertEqual(len(calls), 1, calls)
-            self.assertIn('Dv2_j', calls[0])   # uint2
+            self.assertIn("Dv2_j", calls[0])  # uint2
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

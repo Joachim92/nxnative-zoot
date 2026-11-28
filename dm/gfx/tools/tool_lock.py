@@ -4,10 +4,14 @@
 # (dmsh_build.py CODE_FP). dmsh_build.py runs check_tools before it builds anything; own_compilers.py replaces it for a player's Mac.
 # Usage: tool_lock.py --check-tools   verify that the actual tools match the lock file; on mismatch print [RED] lines and exit 1
 #        tool_lock.py --update-lock   rewrite the lock file from the actual tools (run after rebuilding the translator (dm/tools/native_tools.sh) or spirv-cross, or changing Xcode, then dmsh_chain.py --header; both are committed)
-import os, sys, hashlib, subprocess, shutil
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from dmsh_chain import LOCK, XLATE_DIR, SPIRV_CROSS, xlate_source_sha
+from dmsh_chain import LOCK, SPIRV_CROSS, XLATE_DIR, xlate_source_sha
 
 
 def sha16(p):

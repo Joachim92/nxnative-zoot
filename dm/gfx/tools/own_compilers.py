@@ -6,11 +6,16 @@
 # A missing tool, another translator or another SPIRV-Cross always fails . On the maintainer's Mac dmsh_build.py keeps the strict check. This wrapper is not part of the chain version.
 # Usage: own_compilers.py <dmsh_build.py arguments>   (the environment as for dmsh_build.py)
 #        own_compilers.py --check-metal              only the Metal compiler check: exit 1 with the message when it would stop the build (the NSP script runs it before its shader steps)
-import os, re, sys, runpy, subprocess
+import os
+import re
+import runpy
+import subprocess
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import dmsh_chain, tool_lock
+import dmsh_chain
+import tool_lock
 
 OWN = re.compile(
     r"(metal_macosx): lock (.*) / actual (?!missing$)(.*)"

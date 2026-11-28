@@ -1,19 +1,28 @@
 #!/usr/bin/env python3
 """Super Smash Bros. Ultimate's data.arc: the file-system table and the current file of each path (files), and a file's bytes (read). Used by shader_split.py (its shaders) and
 dm/tools/nro_collect.py (its NROs). The paths are only Hash40 values (CRC-32 of the path and its length); the extension Hash40 (crc32(b'nro') | 3 << 32) tells a file's kind."""
-import os, struct, sys
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../tools'))
-from romfs import os, open
 
-MAGIC = struct.pack('<Q', 0xABCDEF9876543210)
-ZSTD_MAGIC = bytes.fromhex('28b52ffd')
+import os
+import struct
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../tools"))
+from romfs import open, os
+
+MAGIC = struct.pack("<Q", 0xABCDEF9876543210)
+ZSTD_MAGIC = bytes.fromhex("28b52ffd")
 
 
-def zstd_mod():   # compression.zstd from Python 3.14, its backport before (pip install backports.zstd), the same API
-    try: from compression import zstd
+def zstd_mod():  # compression.zstd from Python 3.14, its backport before (pip install backports.zstd), the same API
+    try:
+        from compression import zstd
     except ImportError:
-        try: from backports import zstd
-        except ImportError: sys.exit(f'[RED] Python {sys.version_info[0]}.{sys.version_info[1]} has no compression.zstd (3.14+): pip install backports.zstd')
+        try:
+            from backports import zstd
+        except ImportError:
+            sys.exit(
+                f"[RED] Python {sys.version_info[0]}.{sys.version_info[1]} has no compression.zstd (3.14+): pip install backports.zstd"
+            )
     return zstd
 
 
@@ -32,50 +41,98 @@ def files(path, regions=False):
     current file only. A regional file (file info flag 0x8000) has one info-to-data entry per region from its index on (the header's region count, 14): regions=True gives every
     region's data (the shader split: 128 of 13.0.5's effect shaders exist only in other regions' files), else the first.
     → [(path Hash40, absolute offset, stored size, size, extension Hash40)] in offset order, one per data, or None for another file"""
-    with open(path, 'rb') as f:
+    with open(path, "rb") as f:
         h = f.read(0x38)
-        if h[:8] != MAGIC: return None
-        file_off, fs_off = struct.unpack_from('<Q', h, 0x10)[0], struct.unpack_from('<Q', h, 0x20)[0]
-        f.seek(fs_off); _, size, stored, _ = struct.unpack('<4I', f.read(16))
+        if h[:8] != MAGIC:
+            return None
+        file_off, fs_off = (
+            struct.unpack_from("<Q", h, 0x10)[0],
+            struct.unpack_from("<Q", h, 0x20)[0],
+        )
+        f.seek(fs_off)
+        _, size, stored, _ = struct.unpack("<4I", f.read(16))
         fs = zstd_mod().decompress(f.read(stored))
-    if len(fs) != size: sys.exit(f'[RED] {path}: file system table inflates to {len(fs):#x} bytes, its header says {size:#x}')
-    (tsize, n_paths, n_idx, n_dirs, n_off1, n_hfold, n_info, n_sub, n_data, n_off2, n_data2, _) = struct.unpack_from('<12I', fs, 0)
-    version, extra_dirs, extra_files, _, _, extra_f2d, _ = struct.unpack_from('<7I', fs, 0x3c)
+    if len(fs) != size:
+        sys.exit(
+            f"[RED] {path}: file system table inflates to {len(fs):#x} bytes, its header says {size:#x}"
+        )
+    (
+        tsize,
+        n_paths,
+        n_idx,
+        n_dirs,
+        n_off1,
+        n_hfold,
+        n_info,
+        n_sub,
+        n_data,
+        n_off2,
+        n_data2,
+        _,
+    ) = struct.unpack_from("<12I", fs, 0)
+    version, extra_dirs, extra_files, _, _, extra_f2d, _ = struct.unpack_from(
+        "<7I", fs, 0x3C
+    )
     o = 0x58 + fs[0x38] * 12
-    qd, sh, sfi, soe = struct.unpack_from('<4I', fs, o); o += 16 + qd * 12 + sh * 20 + sfi * 4 + soe * 16
-    groups, buckets = struct.unpack_from('<2I', fs, o); o += 8 + buckets * 8 + groups * 8
-    P = o; o += n_paths * 32
-    IDX = o; o += n_idx * 8 + n_dirs * (8 + 0x34)
-    DO = o; n_do = n_off1 + n_off2 + extra_dirs; o += n_do * 0x1c + n_hfold * 8
-    FI = o; n_fi = n_info + n_data2 + extra_files; o += n_fi * 16
-    F2D = o; n_f2d = n_sub + n_data2 + extra_f2d; o += n_f2d * 12
-    FD = o; n_fd = n_data + n_data2 + extra_files; o += n_fd * 16
-    if o > tsize: sys.exit(f'[RED] {path}: version {version:#x}: the file system table does not have the layout this reader knows (it would end at {o:#x} of {tsize:#x})')
+    qd, sh, sfi, soe = struct.unpack_from("<4I", fs, o)
+    o += 16 + qd * 12 + sh * 20 + sfi * 4 + soe * 16
+    groups, buckets = struct.unpack_from("<2I", fs, o)
+    o += 8 + buckets * 8 + groups * 8
+    P = o
+    o += n_paths * 32
+    IDX = o
+    o += n_idx * 8 + n_dirs * (8 + 0x34)
+    DO = o
+    n_do = n_off1 + n_off2 + extra_dirs
+    o += n_do * 0x1C + n_hfold * 8
+    FI = o
+    n_fi = n_info + n_data2 + extra_files
+    o += n_fi * 16
+    F2D = o
+    n_f2d = n_sub + n_data2 + extra_f2d
+    o += n_f2d * 12
+    FD = o
+    n_fd = n_data + n_data2 + extra_files
+    o += n_fd * 16
+    if o > tsize:
+        sys.exit(
+            f"[RED] {path}: version {version:#x}: the file system table does not have the layout this reader knows (it would end at {o:#x} of {tsize:#x})"
+        )
     out, seen = [], set()
     for i in range(n_paths):
-        c, w = struct.unpack_from('<II', fs, P + 32 * i); k = w >> 8
-        if k >= n_idx: continue
-        fii = struct.unpack_from('<I', fs, IDX + 8 * k + 4)[0]
-        if fii >= n_fi: continue
-        f2d0, flags = struct.unpack_from('<II', fs, FI + 16 * fii + 8)
+        c, w = struct.unpack_from("<II", fs, P + 32 * i)
+        k = w >> 8
+        if k >= n_idx:
+            continue
+        fii = struct.unpack_from("<I", fs, IDX + 8 * k + 4)[0]
+        if fii >= n_fi:
+            continue
+        f2d0, flags = struct.unpack_from("<II", fs, FI + 16 * fii + 8)
         for f2di in range(f2d0, f2d0 + (fs[0x38] if regions and flags & 0x8000 else 1)):
-            if f2di >= n_f2d: break
-            doi, fdi = struct.unpack_from('<II', fs, F2D + 12 * f2di)
-            if doi >= n_do or fdi >= n_fd: continue
-            off_in, csz, usz = struct.unpack_from('<3I', fs, FD + 16 * fdi)
-            at = file_off + struct.unpack_from('<Q', fs, DO + 0x1c * doi)[0] + 4 * off_in
-            if at in seen or not csz: continue
-            ec, ew = struct.unpack_from('<II', fs, P + 32 * i + 8)
-            seen.add(at); out.append((c | (w & 0xff) << 32, at, csz, usz, ec | (ew & 0xff) << 32))
+            if f2di >= n_f2d:
+                break
+            doi, fdi = struct.unpack_from("<II", fs, F2D + 12 * f2di)
+            if doi >= n_do or fdi >= n_fd:
+                continue
+            off_in, csz, usz = struct.unpack_from("<3I", fs, FD + 16 * fdi)
+            at = (
+                file_off + struct.unpack_from("<Q", fs, DO + 0x1C * doi)[0] + 4 * off_in
+            )
+            if at in seen or not csz:
+                continue
+            ec, ew = struct.unpack_from("<II", fs, P + 32 * i + 8)
+            seen.add(at)
+            out.append((c | (w & 0xFF) << 32, at, csz, usz, ec | (ew & 0xFF) << 32))
     return sorted(out, key=lambda e: e[1])
 
 
-def hash40(s):   # a path's or extension's Hash40: CRC-32 and length
+def hash40(s):  # a path's or extension's Hash40: CRC-32 and length
     import zlib
+
     return zlib.crc32(s.encode()) | len(s) << 32
 
 
 def read(m, e):
     """A file's bytes (m: the archive's bytes or mmap; e: an entry of files()), inflated when stored as a zstd frame"""
-    d = m[e[1]:e[1] + e[2]]
-    return zstd_mod().decompress(d) if d[:4] == ZSTD_MAGIC else d[:e[3]]
+    d = m[e[1] : e[1] + e[2]]
+    return zstd_mod().decompress(d) if d[:4] == ZSTD_MAGIC else d[: e[3]]

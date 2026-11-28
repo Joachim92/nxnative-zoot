@@ -10,9 +10,10 @@
 # draws keep the base library and read no attachment. The dual-source entry point main0_d gets none: a logic operation takes the place of blending, so the host never takes it from here.
 # Usage: refused(msl) → why the shader gets none, or None; entry(msl, e) → (the entry point's text, the colour outputs it reads), or None, e from dmsh_side.entries; constants(targets) → the function constants' declarations
 import re
+
 import dmsh_abi
 
-HELPER = '''
+HELPER = """
 struct dm_logic_state { uint op; uint pad0, pad1, pad2; uint4 mask[8]; };   // NVN_LOGIC_OP_* and each colour target's channel masks (dmsh_logic.py)
 static inline uint4 dm_logic(uint4 s, uint4 d, constant dm_logic_state& l, uint n)
 {
@@ -44,35 +45,71 @@ static inline float4 dm_logic_norm(float4 s, float4 d, constant dm_logic_state& 
     float4 scale = float4(l.mask[n]);
     return float4(dm_logic(uint4(floor(saturate(s) * scale + 0.5f)), uint4(floor(saturate(d) * scale + 0.5f)), l, n)) / scale;
 }
-'''
+"""
 
 
 def refused(msl):
-    if f'[[buffer({dmsh_abi.LOGIC_BUFFER})]]' in msl: return f'fragment buffer {dmsh_abi.LOGIC_BUFFER} is taken'
-    if re.search(r'\[\[color\(\d+\)\]\]\s*[,)]', msl): return 'an entry point already reads an attachment'
+    if f"[[buffer({dmsh_abi.LOGIC_BUFFER})]]" in msl:
+        return f"fragment buffer {dmsh_abi.LOGIC_BUFFER} is taken"
+    if re.search(r"\[\[color\(\d+\)\]\]\s*[,)]", msl):
+        return "an entry point already reads an attachment"
     return None
 
 
 def constants(targets):
-    return ''.join(f'constant bool dm_lfb{n} [[function_constant({dmsh_abi.LOGIC_FC + n})]];\n' for n in sorted(targets))
+    return "".join(
+        f"constant bool dm_lfb{n} [[function_constant({dmsh_abi.LOGIC_FC + n})]];\n"
+        for n in sorted(targets)
+    )
 
 
 def entry(msl, e):
-    if e['name'] not in ('main0', 'main0_u'): return None
-    st = re.search(r'struct %s\s*\{(.*?)\};' % e['ret'], msl, re.S)
-    outs = [(ty, nm, int(n), fc) for ty, nm, n, fc in re.findall(r'^\s*((?:uint|float)[234]?)\s+(\w+)\s*\[\[color\((\d+)\)(?:, function_constant\((\w+)\))?\]\];', st.group(1), re.M)] if st else []
-    if not outs: return None
+    if e["name"] not in ("main0", "main0_u"):
+        return None
+    st = re.search(r"struct %s\s*\{(.*?)\};" % e["ret"], msl, re.S)
+    outs = (
+        [
+            (ty, nm, int(n), fc)
+            for ty, nm, n, fc in re.findall(
+                r"^\s*((?:uint|float)[234]?)\s+(\w+)\s*\[\[color\((\d+)\)(?:, function_constant\((\w+)\))?\]\];",
+                st.group(1),
+                re.M,
+            )
+        ]
+        if st
+        else []
+    )
+    if not outs:
+        return None
     # main0_u holds a float and an integer member on each colour, each present by its function constant (dmsh_entry.py fs_uint): each reads its attachment as its own type, only when
     # both the attachment and the member are there
-    scalar = lambda ty: 'uint' if ty.startswith('uint') else 'float'
-    on = lambda n, fc: f'dm_lfb{n}_{fc}' if fc else f'dm_lfb{n}'
-    consts = ''.join(f'constant bool {on(n, fc)} = dm_lfb{n} && {fc};\n' for _, _, n, fc in outs if fc)
-    fetch = [f'{scalar(ty)}4 {on(n, fc).replace("dm_lfb", "dm_fb")} [[color({n}), function_constant({on(n, fc)})]]' for ty, _, n, fc in outs]
+    scalar = lambda ty: "uint" if ty.startswith("uint") else "float"
+    on = lambda n, fc: f"dm_lfb{n}_{fc}" if fc else f"dm_lfb{n}"
+    consts = "".join(
+        f"constant bool {on(n, fc)} = dm_lfb{n} && {fc};\n"
+        for _, _, n, fc in outs
+        if fc
+    )
+    fetch = [
+        f"{scalar(ty)}4 {on(n, fc).replace('dm_lfb', 'dm_fb')} [[color({n}), function_constant({on(n, fc)})]]"
+        for ty, _, n, fc in outs
+    ]
     apply = []
     for ty, nm, n, fc in outs:
-        s = scalar(ty); width = int(ty[len(s):] or 1); zero = '0u' if s == 'uint' else '0.0f'
-        pad = f', {zero}' * (4 - width); sw = '.' + 'xyzw'[:width] if width < 4 else ''
-        apply.append(f'if ({on(n, fc)}) dm_r.{nm} = {ty}({"dm_logic" if s == "uint" else "dm_logic_norm"}({s}4(dm_r.{nm}{pad}), {on(n, fc).replace("dm_lfb", "dm_fb")}, dm_lop, {n}u){sw});')
-    params = ', '.join(e['params'] + fetch + [f'constant dm_logic_state& dm_lop [[buffer({dmsh_abi.LOGIC_BUFFER})]]'])
-    return (f'{consts}{e["attr"]}fragment {e["ret"]} {e["name"]}_l({params})\n{{\n    {e["ret"]} dm_r = dm_body_{e["name"]}({e["args"]});\n    {" ".join(apply)}\n    return dm_r;\n}}\n',
-            {n for _, _, n, _ in outs})
+        s = scalar(ty)
+        width = int(ty[len(s) :] or 1)
+        zero = "0u" if s == "uint" else "0.0f"
+        pad = f", {zero}" * (4 - width)
+        sw = "." + "xyzw"[:width] if width < 4 else ""
+        apply.append(
+            f"if ({on(n, fc)}) dm_r.{nm} = {ty}({'dm_logic' if s == 'uint' else 'dm_logic_norm'}({s}4(dm_r.{nm}{pad}), {on(n, fc).replace('dm_lfb', 'dm_fb')}, dm_lop, {n}u){sw});"
+        )
+    params = ", ".join(
+        e["params"]
+        + fetch
+        + [f"constant dm_logic_state& dm_lop [[buffer({dmsh_abi.LOGIC_BUFFER})]]"]
+    )
+    return (
+        f"{consts}{e['attr']}fragment {e['ret']} {e['name']}_l({params})\n{{\n    {e['ret']} dm_r = dm_body_{e['name']}({e['args']});\n    {' '.join(apply)}\n    return dm_r;\n}}\n",
+        {n for _, _, n, _ in outs},
+    )

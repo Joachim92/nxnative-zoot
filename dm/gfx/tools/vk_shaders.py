@@ -21,15 +21,23 @@
 # Table rows: key <TAB> stage (vert / frag) <TAB> resources, space-separated kind:set.binding=slot[*count] (count: an array of descriptors in consecutive slots; u uniform buffer, b storage buffer, t image, s sampler, c combined image sampler = texture and sampler slot n,
 #   p push constants)
 # Usage: vk_shaders.py <SPIR-V dir>... <out dir>   (SPIR-V dirs: the RomFS, capture folders)
-import concurrent.futures as cf, hashlib, json, os, re, struct, subprocess, sys, tempfile
+import concurrent.futures as cf
+import hashlib
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../tools"))
-from romfs import os, open
+from romfs import open, os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dmsh_chain import (
-    SPIRV_CROSS,
     MAC_MIN_FLAG,
+    SPIRV_CROSS,
 )  # the in-repo spirv-cross build the NVN chain uses too (spirv_cross_bin)
 
 MAGIC = 0x07230203

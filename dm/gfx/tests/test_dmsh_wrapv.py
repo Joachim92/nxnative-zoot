@@ -1,28 +1,30 @@
 """Signed integer overflow wraps in translated shaders (-fwrapv in dmsh_chain.py MAC_METAL, vk_shaders.py and gl_shaders.py): SPIR-V, GLSL and the Switch's GPUs wrap,
 while MSL leaves it undefined, and without the flag the compiler folds Ocarina of Time's low-half extraction (an IMAD by 65536, then a shift right by 16) to the whole word. On this Mac's GPU,
 with the chain's own compile command, the idioms below give the wrapped results; the iPhone command keeps the shift."""
-from pathlib import Path
+
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-TOOLS = ROOT / 'dm/gfx/tools'
+TOOLS = ROOT / "dm/gfx/tools"
 
 
 sys.path.insert(0, str(TOOLS))
 import dmsh_chain  # noqa: E402
 
 
-def mac_metal(): return list(dmsh_chain.MAC_METAL)   # the build's Mac compile
+def mac_metal():
+    return list(dmsh_chain.MAC_METAL)  # the build's Mac compile
 
 
 # The low half sign-extended as Ocarina's mesh shader 35785cddc971290c takes it (a = as_type<int>(w) * 65536, then (a >> 31) << 16 | uint(a) >> 16; without -fwrapv the compiler takes the
 # sign bits from bits 15-30 of w), an overflow test it may fold to false (x + C < x), and a doubling and halving it may fold to x
-KERNEL = '''#include <metal_stdlib>
+KERNEL = """#include <metal_stdlib>
 using namespace metal;
 kernel void check(device const uint* input [[buffer(0)]], device uint* output [[buffer(1)]], uint i [[thread_position_in_grid]])
 {
@@ -34,8 +36,8 @@ kernel void check(device const uint* input [[buffer(0)]], device uint* output [[
     device uint* o = output + i * 3;
     o[0] = as_type<uint>(lo); o[1] = b < as_type<int>(w) ? 1u : 0u; o[2] = as_type<uint>(c);
 }
-'''
-RUNNER = r'''#import <Metal/Metal.h>
+"""
+RUNNER = r"""#import <Metal/Metal.h>
 #include <stdint.h>
 #include <stdio.h>
 int main(int argc, char **argv) {
@@ -70,31 +72,72 @@ int main(int argc, char **argv) {
     return 0;
  }
 }
-'''
+"""
 
 
 class WrappingOverflow(unittest.TestCase):
     def test_every_compile_wraps(self):
-        self.assertIn('-fwrapv', mac_metal())
-        for tool in ('vk_shaders.py', 'gl_shaders.py'):
-            calls = re.findall(r"\['xcrun', '-sdk', sdk, 'metal', '-c'[^\]]*\]", (TOOLS / tool).read_text())
+        self.assertIn("-fwrapv", mac_metal())
+        for tool in ("vk_shaders.py", "gl_shaders.py"):
+            calls = re.findall(
+                r"\['xcrun', '-sdk', sdk, 'metal', '-c'[^\]]*\]",
+                (TOOLS / tool).read_text(),
+            )
             self.assertTrue(calls, tool)
-            for c in calls: self.assertIn("'-fwrapv'", c, tool)
+            for c in calls:
+                self.assertIn("'-fwrapv'", c, tool)
 
-    @unittest.skipUnless(shutil.which('xcrun') and shutil.which('clang'), 'needs Xcode and Metal')
+    @unittest.skipUnless(
+        shutil.which("xcrun") and shutil.which("clang"), "needs Xcode and Metal"
+    )
     def test_gpu_wraps(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / 'test.metal').write_text(KERNEL)
-            (root / 'run.m').write_text(RUNNER)
-            subprocess.run(mac_metal() + [str(root / 'test.metal'), '-o', str(root / 'test.air')], check=True, capture_output=True)
-            subprocess.run(['xcrun', '-sdk', 'macosx', 'metallib', str(root / 'test.air'), '-o', str(root / 'test.metallib')], check=True, capture_output=True)
-            subprocess.run(['clang', '-fobjc-arc', '-O1', str(root / 'run.m'), '-framework', 'Metal', '-framework', 'Foundation', '-o', str(root / 'run')], check=True, capture_output=True)
-            r = subprocess.run([str(root / 'run'), str(root / 'test.metallib')], capture_output=True, text=True)
-            if r.returncode == 2: self.skipTest('no Metal device')
+            (root / "test.metal").write_text(KERNEL)
+            (root / "run.m").write_text(RUNNER)
+            subprocess.run(
+                mac_metal() + [str(root / "test.metal"), "-o", str(root / "test.air")],
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                [
+                    "xcrun",
+                    "-sdk",
+                    "macosx",
+                    "metallib",
+                    str(root / "test.air"),
+                    "-o",
+                    str(root / "test.metallib"),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                [
+                    "clang",
+                    "-fobjc-arc",
+                    "-O1",
+                    str(root / "run.m"),
+                    "-framework",
+                    "Metal",
+                    "-framework",
+                    "Foundation",
+                    "-o",
+                    str(root / "run"),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            r = subprocess.run(
+                [str(root / "run"), str(root / "test.metallib")],
+                capture_output=True,
+                text=True,
+            )
+            if r.returncode == 2:
+                self.skipTest("no Metal device")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

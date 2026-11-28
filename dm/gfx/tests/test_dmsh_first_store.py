@@ -1,13 +1,14 @@
 """A store only a dispatch's first invocation makes (dmsh_rewrite.py first_store): recognised exactly, taken out of the shader for the host; anything else stays. The pattern is Splatoon Raiders' Hoian_Proc 029d9c3ec1fcb39f."""
+
 import ast
-from pathlib import Path
 import re
 import sys
 import unittest
+from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[1] / 'tools'
+TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
-from dmsh_rewrite import first_store   # noqa: E402
+from dmsh_rewrite import first_store  # noqa: E402
 
 BODY = """    float _59 = as_type<float>(gl_WorkGroupID.x);
     float _61 = as_type<float>(gl_LocalInvocationID.x);
@@ -25,24 +26,40 @@ BODY = """    float _59 = as_type<float>(gl_WorkGroupID.x);
 
 class FirstStore(unittest.TestCase):
     def test_the_pattern(self):
-        out, stores = first_store(BODY % (5, '!='), [32, 1, 1])
-        self.assertEqual(stores, [('cp_s0', 1, 0)])
-        self.assertNotIn('_m0[1] = 0u', out)
-        self.assertNotIn('if (!_71)', out)
-        self.assertIn('int _73 = as_type<int>(_61) + _63;', out)   # what the invocations compute from these goes on
-        self.assertIn('bool _71 = _67 != _63;', out)
+        out, stores = first_store(BODY % (5, "!="), [32, 1, 1])
+        self.assertEqual(stores, [("cp_s0", 1, 0)])
+        self.assertNotIn("_m0[1] = 0u", out)
+        self.assertNotIn("if (!_71)", out)
+        self.assertIn(
+            "int _73 = as_type<int>(_61) + _63;", out
+        )  # what the invocations compute from these goes on
+        self.assertIn("bool _71 = _67 != _63;", out)
 
     def test_two_stores(self):
-        src = (BODY % (5, '!=')).replace('= 0u;', '= 0u;\n        (*spvDescriptorSet0.cp_s2)._m0[3] = 7u;')
-        self.assertEqual(first_store(src, [32, 1, 1])[1], [('cp_s0', 1, 0), ('cp_s2', 3, 7)])
+        src = (BODY % (5, "!=")).replace(
+            "= 0u;", "= 0u;\n        (*spvDescriptorSet0.cp_s2)._m0[3] = 7u;"
+        )
+        self.assertEqual(
+            first_store(src, [32, 1, 1])[1], [("cp_s0", 1, 0), ("cp_s2", 3, 7)]
+        )
 
     def test_other_shapes_stay(self):
-        for src, local in ((BODY % (4, '!='), [32, 1, 1]),   # the shift is not the local size: not one invocation
-                           (BODY % (5, '=='), [32, 1, 1]),   # the opposite condition: all but the first
-                           (BODY % (5, '!='), [32, 2, 1]),   # a local size with rows: more than one invocation
-                           (BODY % (5, '!='), None)):
+        for src, local in (
+            (
+                BODY % (4, "!="),
+                [32, 1, 1],
+            ),  # the shift is not the local size: not one invocation
+            (BODY % (5, "=="), [32, 1, 1]),  # the opposite condition: all but the first
+            (
+                BODY % (5, "!="),
+                [32, 2, 1],
+            ),  # a local size with rows: more than one invocation
+            (BODY % (5, "!="), None),
+        ):
             self.assertEqual(first_store(src, local), (src, []))
-        computed = (BODY % (5, '!=')).replace('= 0u;', '= _63;')   # a value only the shader knows
+        computed = (BODY % (5, "!=")).replace(
+            "= 0u;", "= _63;"
+        )  # a value only the shader knows
         self.assertEqual(first_store(computed, [32, 1, 1]), (computed, []))
 
 
@@ -85,22 +102,31 @@ class SplitBlocks(unittest.TestCase):
 
     def test_the_pattern(self):
         out, stores = first_store(SPLIT, [64, 1, 1])
-        self.assertEqual(stores, [('cp_s0', 0, 0), ('cp_s0', 2, 1), ('cp_s0', 3, 1), ('cp_s0', 1, 0)])   # in the shader's order
-        self.assertNotIn('_m0[', out)
-        self.assertIn('int _69 = _67;', out)   # the local stays: it costs nothing and may be read later
-        self.assertIn('threadgroup_barrier', out)
-        self.assertIn('int _71 = as_type<int>(_55) + _57;', out)
+        self.assertEqual(
+            stores, [("cp_s0", 0, 0), ("cp_s0", 2, 1), ("cp_s0", 3, 1), ("cp_s0", 1, 0)]
+        )  # in the shader's order
+        self.assertNotIn("_m0[", out)
+        self.assertIn(
+            "int _69 = _67;", out
+        )  # the local stays: it costs nothing and may be read later
+        self.assertIn("threadgroup_barrier", out)
+        self.assertIn("int _71 = as_type<int>(_55) + _57;", out)
 
     def test_a_value_only_the_shader_knows_leaves_it_all(self):
-        src = SPLIT.replace('[2] = uint(_69)', '[2] = uint(_71)')
+        src = SPLIT.replace("[2] = uint(_69)", "[2] = uint(_71)")
         self.assertEqual(first_store(src, [64, 1, 1]), (src, []))
 
     def test_a_guarded_store_further_on_leaves_it_all(self):
-        src = SPLIT + '    if (!_65)\n    {\n        (*spvDescriptorSet0.cp_s0)._m0[9] = 2u;\n    }\n'
+        src = (
+            SPLIT
+            + "    if (!_65)\n    {\n        (*spvDescriptorSet0.cp_s0)._m0[9] = 2u;\n    }\n"
+        )
         self.assertEqual(first_store(src, [64, 1, 1]), (src, []))
 
     def test_more_than_the_host_keeps_leaves_it_all(self):
-        src = SPLIT.replace('[1] = 0u;', '[1] = 0u;\n        (*spvDescriptorSet0.cp_s0)._m0[4] = 0u;')
+        src = SPLIT.replace(
+            "[1] = 0u;", "[1] = 0u;\n        (*spvDescriptorSet0.cp_s0)._m0[4] = 0u;"
+        )
         self.assertEqual(first_store(src, [64, 1, 1]), (src, []))
 
     def test_the_local_size_still_decides(self):
@@ -163,10 +189,10 @@ class Rows(unittest.TestCase):
 
     def test_the_pattern(self):
         out, stores = first_store(ROWS, [8, 8, 1])
-        self.assertEqual(stores, [('cp_s0', 1, 0)])
-        self.assertNotIn('_m0[', out)
-        self.assertIn('int _112 = _110 + 8;', out)
-        self.assertIn('threadgroup_barrier', out)
+        self.assertEqual(stores, [("cp_s0", 1, 0)])
+        self.assertNotIn("_m0[", out)
+        self.assertIn("int _112 = _110 + 8;", out)
+        self.assertIn("threadgroup_barrier", out)
 
     def test_the_shifts_must_be_the_local_size(self):
         for local in ([8, 4, 1], [4, 8, 1], [8, 8, 2], [64, 1, 1]):
@@ -176,5 +202,5 @@ class Rows(unittest.TestCase):
         self.assertEqual(first_store(SETUP, [8, 8, 1]), (SETUP, []))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

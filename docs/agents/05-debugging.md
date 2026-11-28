@@ -76,22 +76,37 @@ The host uses SIGSEGV for dirty-page tracking, so lldb must pass it through with
 
 ```python
 import lldb
-HOST = '/path/to/dm/host/dmhost'
+
+HOST = "/path/to/dm/host/dmhost"
+
+
 def __lldb_init_module(dbg, _):
-    dbg.SetAsync(False); ci = dbg.GetCommandInterpreter(); res = lldb.SBCommandReturnObject()
-    ci.HandleCommand('settings set platform.plugin.darwin.ignored-exceptions EXC_BAD_ACCESS|EXC_BAD_INSTRUCTION', res)
-    t = dbg.CreateTarget(HOST); t.BreakpointCreateByName('run_module_inits')
-    li = lldb.SBLaunchInfo(['<patched dir>']); li.SetEnvironmentEntries(['DM_ROMFS=…', 'DM_SAVE=…', 'DM_TEMP=…'], True)
+    dbg.SetAsync(False)
+    ci = dbg.GetCommandInterpreter()
+    res = lldb.SBCommandReturnObject()
+    ci.HandleCommand(
+        "settings set platform.plugin.darwin.ignored-exceptions EXC_BAD_ACCESS|EXC_BAD_INSTRUCTION",
+        res,
+    )
+    t = dbg.CreateTarget(HOST)
+    t.BreakpointCreateByName("run_module_inits")
+    li = lldb.SBLaunchInfo(["<patched dir>"])
+    li.SetEnvironmentEntries(["DM_ROMFS=…", "DM_SAVE=…", "DM_TEMP=…"], True)
     p = t.Launch(li, lldb.SBError())
-    for sig in ('SIGSEGV', 'SIGBUS', 'SIGUSR1', 'SIGUSR2', 'SIGPIPE'): ci.HandleCommand('process handle %s -n false -p true -s false' % sig, res)
+    for sig in ("SIGSEGV", "SIGBUS", "SIGUSR1", "SIGUSR2", "SIGPIPE"):
+        ci.HandleCommand("process handle %s -n false -p true -s false" % sig, res)
     base = None
     while p.GetState() == lldb.eStateStopped:
         fr = p.GetSelectedThread().GetFrameAtIndex(0)
-        if base is None and fr.GetFunctionName() == 'run_module_inits':
-            base = t.EvaluateExpression('(unsigned long)g_mod[0].base').GetValueAsUnsigned()   # g_mod[0] = main
-            t.BreakpointCreateByAddress(base + 0x2ea228)                                       # module offset
-        elif base is not None and fr.GetPC() == base + 0x2ea228:
-            print('x0=%#x' % fr.FindRegister('x0').GetValueAsUnsigned(), flush=True)          # flush: a timeout kill loses buffered output
+        if base is None and fr.GetFunctionName() == "run_module_inits":
+            base = t.EvaluateExpression(
+                "(unsigned long)g_mod[0].base"
+            ).GetValueAsUnsigned()  # g_mod[0] = main
+            t.BreakpointCreateByAddress(base + 0x2EA228)  # module offset
+        elif base is not None and fr.GetPC() == base + 0x2EA228:
+            print(
+                "x0=%#x" % fr.FindRegister("x0").GetValueAsUnsigned(), flush=True
+            )  # flush: a timeout kill loses buffered output
         p.Continue()
     p.Kill()
 ```

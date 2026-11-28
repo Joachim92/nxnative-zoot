@@ -11,8 +11,11 @@
 #       dmsh_chain.py --inputs        print the digest of the current game profile's inputs (DM_GAME), as b-<V>/inputs.tsv records it
 #       (checking the tools against dmsh_chain.lock, and rewriting it, is tool_lock.py's: the checks decide no output, so they are outside V and the shaders' cache keys)
 # Environment: XLATE_DEBUG / XLATE_REDUCED (same meaning as in dmsh_build.py, default 1 / 1; non-default options yield a different V, which the host will not load)
+import ast
+import hashlib
+import os
+import sys
 from typing import Any
-import os, sys, ast, hashlib
 
 DM_ROOT = os.environ.get("DM_ROOT") or os.path.expanduser(
     "~/dm-work"

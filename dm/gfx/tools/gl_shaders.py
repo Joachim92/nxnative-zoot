@@ -22,16 +22,23 @@
 #   o:<name>=<location>                          a fragment output, [[color(location)]]
 # <TAB> where it came from
 # Usage: gl_shaders.py <input path>... <out dir>   (input paths: the RomFS, the main NSO, capture folders)
-import concurrent.futures as cf, hashlib, json, os, re, subprocess, sys, tempfile
+import concurrent.futures as cf
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../tools"))
-from romfs import os, open
+from romfs import open, os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mvgl
 from dmsh_chain import (
-    SPIRV_CROSS,
     MAC_MIN_FLAG,
+    SPIRV_CROSS,
 )  # the in-repo spirv-cross build the NVN chain uses too (spirv_cross_bin)
 
 VEC_TYPES = {

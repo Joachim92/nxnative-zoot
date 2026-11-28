@@ -9,7 +9,6 @@ import hashlib
 import importlib.util
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -17,8 +16,9 @@ import sys
 import tempfile
 import threading
 import types
-from typing import Any
 import unittest
+from pathlib import Path
+from typing import Any
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]

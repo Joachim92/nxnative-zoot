@@ -3,13 +3,13 @@ writes it, its arguments and scratch array, the matrices and shared memory it gi
 GPU the rewritten body against a CPU reference of PTX mma.m16n8k16 (f16 sources and accumulator): one call on random fragments, four SIMD-groups a threadgroup, and a run
 of calls with TensorPass's flags (an accumulator kept in its slot between calls, A kept from the call before, C = 0, A loaded from shared memory where an LDSM read it,
 plain and transposed). With DMSH_TEST_XLATE (the translator), the flags it gives two chained HMMAs on an LDSM's matrices."""
+
 import ast
+import bisect
 import collections
 import itertools
-import bisect
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import struct
@@ -17,14 +17,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[1] / 'tools'
+TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
-import dmsh_rewrite   # noqa: E402
-from dmsh_rewrite import hmma_msl   # noqa: E402
+import dmsh_rewrite  # noqa: E402
+from dmsh_rewrite import hmma_msl  # noqa: E402
+
 scope = vars(dmsh_rewrite)
 
-HEAD = '''#include <metal_stdlib>
+HEAD = """#include <metal_stdlib>
 #include <simd/simd.h>
 
 using namespace metal;
@@ -39,10 +41,10 @@ struct spvUnsafeArray
     threadgroup T& operator [] (size_t pos) threadgroup { return elements[pos]; }
     constexpr const threadgroup T& operator [] (size_t pos) const threadgroup { return elements[pos]; }
 };
-'''
+"""
 # The helper as spirv-cross writes it (Ocarina of Time's e6be82d835fbe4d3, cut down to its signature and a body of the same shape): lane, block, A (4), B (2), C (2), flags,
 # A's LDSM address, A's four offsets, A's row stride, out D1, the scratch
-HELPER = '''
+HELPER = """
 static inline __attribute__((always_inline))
 int dmsh_hmma16816_f16(thread const int& _10, thread const int& _11, thread const int& _12, thread const int& _13, thread const int& _14, thread const int& _15, thread const int& _16, thread const int& _17, thread const int& _18, thread const int& _19, thread const int& _20, thread const int& _21, thread const int& _22, thread const int& _23, thread const int& _24, thread const int& _25, thread const int& _26, thread int& _27, threadgroup spvUnsafeArray<uint, 1024>& _34)
 {
@@ -56,8 +58,8 @@ int dmsh_hmma16816_f16(thread const int& _10, thread const int& _11, thread cons
     _27 = int(_34[_11]);
     return int(_34[_11 + 1]);
 }
-'''
-KERNEL = '''
+"""
+KERNEL = """
 kernel void check(device const uint *in [[buffer(0)]], device uint *out [[buffer(1)]], uint lane [[thread_index_in_simdgroup]], uint sg [[simdgroup_index_in_threadgroup]],
                   uint gid [[thread_position_in_grid]])
 {
@@ -69,7 +71,7 @@ kernel void check(device const uint *in [[buffer(0)]], device uint *out [[buffer
     int d0 = dmsh_hmma16816_f16(l, blk, a0, a1, a2, a3, b0, b1, c0, c1, z, z, z, z, z, z, z, d1, scr);
     out[gid * 2] = uint(d0); out[gid * 2 + 1] = uint(d1);
 }
-'''
+"""
 # A run of four calls a SIMD-group, with the flags TensorPass gives them (TensorPass.Flag*): A0's tile lies in shared memory row-major, 48 bytes a row, read as an LDSM's
 # matrices 0..3 at rows 0, 8 and columns 0, 8 (offsets 0, 384, 16, 400); A1 lies there transposed (A1's columns are the rows, 32 bytes apart: matrices at 0, 16, 256, 272).
 #   1. A0 B0 + C       A where the LDSM read it, D left in slot 0          (flags 16 | 4)
@@ -78,7 +80,7 @@ kernel void check(device const uint *in [[buffer(0)]], device uint *out [[buffer
 #   4. A1 B3 + slot 1  A transposed where the LDSM read it, C slot 1: E1   (2 | 16 | 32 | 1 << 8)
 # The registers each call is given are what the translator's body would compute with (a stale A or C included), so the run also checks that the flags are what is read.
 # Input a SIMD-group: halves A0 (16 x 16, row-major), A1, B0..B3 (16 x 8, k-major), C (16 x 8): 1152 halves
-SEQ_KERNEL = '''
+SEQ_KERNEL = """
 static uint pk(device const ushort* p, int i, int j) { return uint(p[i]) | uint(p[j]) << 16; }
 kernel void check_seq(device const ushort *in [[buffer(0)]], device uint *out [[buffer(1)]], uint lane [[thread_index_in_simdgroup]], uint sg [[simdgroup_index_in_threadgroup]],
                       uint gid [[thread_position_in_grid]])
@@ -111,12 +113,12 @@ kernel void check_seq(device const ushort *in [[buffer(0)]], device uint *out [[
     int d4 = dmsh_hmma16816_f16(l, blk, a00, a01, a02, a03, b30, b31, d3, e3, f4, addr1, p0, p1, p2, p3, s1, e4, scr);
     out[gid * 4] = uint(d2); out[gid * 4 + 1] = uint(e2); out[gid * 4 + 2] = uint(d4); out[gid * 4 + 3] = uint(e4);
 }
-'''
+"""
 # Call 4 is given A0's registers on purpose: A1 must come from shared memory (FlagADirect), transposed (FlagATrans)
 # A chain held in slot 0 while calls outside every chain run (Ocarina of Time's agl_ndsr_vr networks, GitHub issue #1537): such a call has slot 0 in its flags
 # and must leave slot 0's accumulator alone. E0 = A0 B0 + C kept in slot 0 (flags 4), then E1 = A1 B2 (C = 0, 8) and + A1 B3 (C through the registers, 0), both outside
 # every chain, then E0 += A0 B1 from slot 0 (2). The same outputs and reference as the run above
-CLOBBER_KERNEL = '''
+CLOBBER_KERNEL = """
 static uint pk(device const ushort* p, int i, int j) { return uint(p[i]) | uint(p[j]) << 16; }
 kernel void check_seq(device const ushort *in [[buffer(0)]], device uint *out [[buffer(1)]], uint lane [[thread_index_in_simdgroup]], uint sg [[simdgroup_index_in_threadgroup]],
                       uint gid [[thread_position_in_grid]])
@@ -148,8 +150,8 @@ kernel void check_seq(device const ushort *in [[buffer(0)]], device uint *out [[
     int d4 = dmsh_hmma16816_f16(l, blk, a00, a01, a02, a03, b10, b11, d1, e1, f4, z, z, z, z, z, z, e4, scr);
     out[gid * 4] = uint(d4); out[gid * 4 + 1] = uint(e4); out[gid * 4 + 2] = uint(d3); out[gid * 4 + 3] = uint(e3);
 }
-'''
-HALF = r'''#import <Foundation/Foundation.h>
+"""
+HALF = r"""#import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 static float h2f(uint16_t h) { __fp16 v; memcpy(&v, &h, 2); return (float)v; }
 static uint16_t f2h(float f) { __fp16 v = (__fp16)f; uint16_t h; memcpy(&h, &v, 2); return h; }
@@ -167,10 +169,12 @@ static void run(id<MTLDevice> dev, id<MTLComputePipelineState> ps, id<MTLBuffer>
     [ce setComputePipelineState:ps]; [ce setBuffer:in offset:0 atIndex:0]; [ce setBuffer:out offset:0 atIndex:1];
     [ce dispatchThreadgroups:MTLSizeMake(groups, 1, 1) threadsPerThreadgroup:MTLSizeMake(128, 1, 1)]; [ce endEncoding]; [cb commit]; [cb waitUntilCompleted];
 }
-'''
+"""
 # The GPU check: 64 threadgroups of 128 lanes, random halves in [-1, 1]; the reference is Ampere's: C, then k 0-7 summed in float in order and rounded once to f16,
 # then k 8-15 the same way (dmsh_rewrite.py HMMA_BODY), and every output must match it bit for bit
-RUNNER = HALF + r'''
+RUNNER = (
+    HALF
+    + r"""
 int main(int argc, char **argv) {
     @autoreleasepool {
         id<MTLDevice> dev = MTLCreateSystemDefaultDevice();
@@ -205,9 +209,12 @@ int main(int argc, char **argv) {
         return bad != 0;
     }
 }
-'''
+"""
+)
 # The run of calls: E0 = A0 B0 + A0 B1 + C and E1 = A1 B2 + A1 B3, each two HMMAs with an f16 accumulator in between, bit for bit against the same reference
-SEQ_RUNNER = HALF + r'''
+SEQ_RUNNER = (
+    HALF
+    + r"""
 int main(int argc, char **argv) {
     @autoreleasepool {
         id<MTLDevice> dev = MTLCreateSystemDefaultDevice();
@@ -240,7 +247,8 @@ int main(int argc, char **argv) {
         return bad != 0;
     }
 }
-'''
+"""
+)
 
 
 # B slots (hmma_bslots): the network's weights, two pairs W and V written once at the top level, then calls through copies of them as spirv-cross writes its arguments:
@@ -319,7 +327,9 @@ kernel void check_slots(device const uint *in [[buffer(0)]], device uint *out [[
     out[gid * 4] = uint(d0); out[gid * 4 + 1] = uint(f0); out[gid * 4 + 2] = uint(q0); out[gid * 4 + 3] = uint(q1);
 }
 """
-SLOT_RUNNER = HALF + r"""
+SLOT_RUNNER = (
+    HALF
+    + r"""
 int main(int argc, char **argv) {
     @autoreleasepool {
         id<MTLDevice> dev = MTLCreateSystemDefaultDevice();
@@ -338,20 +348,64 @@ int main(int argc, char **argv) {
     }
 }
 """
+)
 
 
-def run_libs(test, msls, runner):   # each source compiled to its own library, all run by the runner; its lines
+def run_libs(
+    test, msls, runner
+):  # each source compiled to its own library, all run by the runner; its lines
     with tempfile.TemporaryDirectory() as d:
-        d = Path(d); libs = []
+        d = Path(d)
+        libs = []
         for i, msl in enumerate(msls):
-            (d / f'{i}.metal').write_text(msl)
-            subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-c', '-O1', '-fpreserve-invariance', str(d / f'{i}.metal'), '-o', str(d / f'{i}.air')], check=True)
-            subprocess.run(['xcrun', '-sdk', 'macosx', 'metallib', str(d / f'{i}.air'), '-o', str(d / f'{i}.metallib')], check=True)
-            libs.append(str(d / f'{i}.metallib'))
-        (d / 'run.m').write_text(runner)
-        subprocess.run(['clang', '-fobjc-arc', '-O1', str(d / 'run.m'), '-framework', 'Metal', '-framework', 'Foundation', '-o', str(d / 'run')], check=True)
-        r = subprocess.run([str(d / 'run')] + libs, capture_output=True, text=True)
-        if r.returncode == 2: test.skipTest(r.stdout.strip())
+            (d / f"{i}.metal").write_text(msl)
+            subprocess.run(
+                [
+                    "xcrun",
+                    "-sdk",
+                    "macosx",
+                    "metal",
+                    "-c",
+                    "-O1",
+                    "-fpreserve-invariance",
+                    str(d / f"{i}.metal"),
+                    "-o",
+                    str(d / f"{i}.air"),
+                ],
+                check=True,
+            )
+            subprocess.run(
+                [
+                    "xcrun",
+                    "-sdk",
+                    "macosx",
+                    "metallib",
+                    str(d / f"{i}.air"),
+                    "-o",
+                    str(d / f"{i}.metallib"),
+                ],
+                check=True,
+            )
+            libs.append(str(d / f"{i}.metallib"))
+        (d / "run.m").write_text(runner)
+        subprocess.run(
+            [
+                "clang",
+                "-fobjc-arc",
+                "-O1",
+                str(d / "run.m"),
+                "-framework",
+                "Metal",
+                "-framework",
+                "Foundation",
+                "-o",
+                str(d / "run"),
+            ],
+            check=True,
+        )
+        r = subprocess.run([str(d / "run")] + libs, capture_output=True, text=True)
+        if r.returncode == 2:
+            test.skipTest(r.stdout.strip())
         test.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r.stdout.split()
 
@@ -359,94 +413,188 @@ def run_libs(test, msls, runner):   # each source compiled to its own library, a
 def compile_and_run(test, msl, runner):
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
-        (d / 'h.metal').write_text(msl)
-        subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-c', '-O1', '-fpreserve-invariance', str(d / 'h.metal'), '-o', str(d / 'h.air')], check=True)
-        subprocess.run(['xcrun', '-sdk', 'macosx', 'metallib', str(d / 'h.air'), '-o', str(d / 'h.metallib')], check=True)
-        (d / 'run.m').write_text(runner)
-        subprocess.run(['clang', '-fobjc-arc', '-O1', str(d / 'run.m'), '-framework', 'Metal', '-framework', 'Foundation', '-o', str(d / 'run')], check=True)
-        r = subprocess.run([str(d / 'run'), str(d / 'h.metallib')], capture_output=True, text=True)
-        if r.returncode == 2: test.skipTest(r.stdout.strip())
+        (d / "h.metal").write_text(msl)
+        subprocess.run(
+            [
+                "xcrun",
+                "-sdk",
+                "macosx",
+                "metal",
+                "-c",
+                "-O1",
+                "-fpreserve-invariance",
+                str(d / "h.metal"),
+                "-o",
+                str(d / "h.air"),
+            ],
+            check=True,
+        )
+        subprocess.run(
+            [
+                "xcrun",
+                "-sdk",
+                "macosx",
+                "metallib",
+                str(d / "h.air"),
+                "-o",
+                str(d / "h.metallib"),
+            ],
+            check=True,
+        )
+        (d / "run.m").write_text(runner)
+        subprocess.run(
+            [
+                "clang",
+                "-fobjc-arc",
+                "-O1",
+                str(d / "run.m"),
+                "-framework",
+                "Metal",
+                "-framework",
+                "Foundation",
+                "-o",
+                str(d / "run"),
+            ],
+            check=True,
+        )
+        r = subprocess.run(
+            [str(d / "run"), str(d / "h.metallib")], capture_output=True, text=True
+        )
+        if r.returncode == 2:
+            test.skipTest(r.stdout.strip())
         test.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 class HmmaRewrite(unittest.TestCase):
     def test_body_replaced_with_its_arguments(self):
         out = hmma_msl(HEAD + HELPER + KERNEL)
-        body = out[out.index('int dmsh_hmma16816_f16('):out.index('kernel void check')]
-        self.assertEqual(body.count('simdgroup_multiply_accumulate('), 4)
-        self.assertIn('threadgroup uint* s = &_34[uint(_11)];', body)        # the scratch array at the block offset
-        self.assertIn('uint g = uint(_10) >> 2', body)                        # the lane
-        self.assertIn('s[g * 8 + t] = uint(_12)', body)                       # A0
-        self.assertIn('s[192 + (g + 8) * 4 + t] = uint(_19)', body)           # C1
-        self.assertIn('const int f = int(_20)', body)                         # the flags
-        self.assertIn('_27 = as_type<int>(d1);', body)                        # the out argument
-        self.assertIn('return as_type<int>(d0);', body)
-        self.assertNotIn('_40', body)                                         # the translator's body is gone, the braces of its blocks too
-        self.assertEqual(out.count('static inline __attribute__((always_inline))'), 1)   # spirv-cross's line before it stays, alone
+        body = out[
+            out.index("int dmsh_hmma16816_f16(") : out.index("kernel void check")
+        ]
+        self.assertEqual(body.count("simdgroup_multiply_accumulate("), 4)
+        self.assertIn(
+            "threadgroup uint* s = &_34[uint(_11)];", body
+        )  # the scratch array at the block offset
+        self.assertIn("uint g = uint(_10) >> 2", body)  # the lane
+        self.assertIn("s[g * 8 + t] = uint(_12)", body)  # A0
+        self.assertIn("s[192 + (g + 8) * 4 + t] = uint(_19)", body)  # C1
+        self.assertIn("const int f = int(_20)", body)  # the flags
+        self.assertIn("_27 = as_type<int>(d1);", body)  # the out argument
+        self.assertIn("return as_type<int>(d0);", body)
+        self.assertNotIn(
+            "_40", body
+        )  # the translator's body is gone, the braces of its blocks too
+        self.assertEqual(
+            out.count("static inline __attribute__((always_inline))"), 1
+        )  # spirv-cross's line before it stays, alone
 
     def test_callers_get_their_matrices_and_shared_memory(self):
         out = hmma_msl(HEAD + HELPER + SEQ_KERNEL)
-        kernel = out[out.index('kernel void check_seq'):]
-        self.assertIn('{\n    simdgroup_half8x8 dm_acc[16], dm_am[4], dm_bm[2];\n', kernel)   # first in the body
-        self.assertEqual(kernel.count(', scr, dm_acc, dm_am, dm_bm, -1, shm)'), 4)              # every call: the matrices, its B slot (none: four B), then the one other threadgroup array
-        self.assertIn('thread simdgroup_half8x8 (&acc)[16], thread simdgroup_half8x8 (&am)[4], thread simdgroup_half8x8 (&bm)[2], const int bmode, threadgroup spvUnsafeArray<uint, 1280>& dm_shm)', out)
-        self.assertIn('adirect = (f & 16) != 0', out)
+        kernel = out[out.index("kernel void check_seq") :]
+        self.assertIn(
+            "{\n    simdgroup_half8x8 dm_acc[16], dm_am[4], dm_bm[2];\n", kernel
+        )  # first in the body
+        self.assertEqual(
+            kernel.count(", scr, dm_acc, dm_am, dm_bm, -1, shm)"), 4
+        )  # every call: the matrices, its B slot (none: four B), then the one other threadgroup array
+        self.assertIn(
+            "thread simdgroup_half8x8 (&acc)[16], thread simdgroup_half8x8 (&am)[4], thread simdgroup_half8x8 (&bm)[2], const int bmode, threadgroup spvUnsafeArray<uint, 1280>& dm_shm)",
+            out,
+        )
+        self.assertIn("adirect = (f & 16) != 0", out)
 
     def test_two_other_arrays_load_a_through_the_scratch(self):
-        src = SEQ_KERNEL.replace('    threadgroup spvUnsafeArray<uint, 1024> scr;\n', '    threadgroup spvUnsafeArray<uint, 1024> scr;\n    threadgroup spvUnsafeArray<uint, 16> other;\n')
+        src = SEQ_KERNEL.replace(
+            "    threadgroup spvUnsafeArray<uint, 1024> scr;\n",
+            "    threadgroup spvUnsafeArray<uint, 1024> scr;\n    threadgroup spvUnsafeArray<uint, 16> other;\n",
+        )
         out = hmma_msl(HEAD + HELPER + src)
-        self.assertNotIn('dm_shm', out)
-        self.assertIn('adirect = false', out)
-        self.assertEqual(out.count(', scr, dm_acc, dm_am, dm_bm, -1)'), 4)
+        self.assertNotIn("dm_shm", out)
+        self.assertIn("adirect = false", out)
+        self.assertEqual(out.count(", scr, dm_acc, dm_am, dm_bm, -1)"), 4)
 
     def test_kernel_unchanged_but_its_calls(self):
         out = hmma_msl(HEAD + HELPER + KERNEL)
-        self.assertIn(KERNEL.strip().replace('d1, scr)', 'd1, scr, dm_acc, dm_am, dm_bm, -1)').replace('{\n    threadgroup', '{\n    simdgroup_half8x8 dm_acc[16], dm_am[4], dm_bm[2];\n    threadgroup', 1), out)
+        self.assertIn(
+            KERNEL.strip()
+            .replace("d1, scr)", "d1, scr, dm_acc, dm_am, dm_bm, -1)")
+            .replace(
+                "{\n    threadgroup",
+                "{\n    simdgroup_half8x8 dm_acc[16], dm_am[4], dm_bm[2];\n    threadgroup",
+                1,
+            ),
+            out,
+        )
 
     def test_b_slots(self):
         out = hmma_msl(HEAD + HELPER + SLOT_KERNEL)
-        modes = [int(x) for x in re.findall(r', scr, dm_acc, dm_am, dm_bm, (-?\d+)\)', out)]
-        self.assertEqual(modes, [0, 1, -1, 2, 3, -1, -1, -1])   # W kept and taken in the loop, V in the branch first through the scratch, kept, taken; D1, U and touched W through the scratch
-        self.assertIn('simdgroup_half8x8 dm_acc[16], dm_am[4], dm_bm[4];', out)
-        self.assertIn('thread simdgroup_half8x8 (&bm)[4], const int bmode', out)
+        modes = [
+            int(x) for x in re.findall(r", scr, dm_acc, dm_am, dm_bm, (-?\d+)\)", out)
+        ]
+        self.assertEqual(
+            modes, [0, 1, -1, 2, 3, -1, -1, -1]
+        )  # W kept and taken in the loop, V in the branch first through the scratch, kept, taken; D1, U and touched W through the scratch
+        self.assertIn("simdgroup_half8x8 dm_acc[16], dm_am[4], dm_bm[4];", out)
+        self.assertIn("thread simdgroup_half8x8 (&bm)[4], const int bmode", out)
 
     def test_other_shaders_unchanged(self):
-        src = HEAD + KERNEL.replace('dmsh_hmma16816_f16(l, blk, a0, a1, a2, a3, b0, b1, c0, c1, z, z, z, z, z, z, z, d1, scr)', 'a0')
+        src = HEAD + KERNEL.replace(
+            "dmsh_hmma16816_f16(l, blk, a0, a1, a2, a3, b0, b1, c0, c1, z, z, z, z, z, z, z, d1, scr)",
+            "a0",
+        )
         self.assertEqual(hmma_msl(src), src)
 
     def test_unexpected_signature_refused(self):
         with self.assertRaises(ValueError):
-            hmma_msl(HEAD + HELPER.replace('thread const int& _26, ', ''))
+            hmma_msl(HEAD + HELPER.replace("thread const int& _26, ", ""))
 
-    def test_block_end_as_a_scan_of_every_character(self):   # block_end steps from brace to brace; it gives what a scan of every character gives, a start past the end and an open block included
+    def test_block_end_as_a_scan_of_every_character(
+        self,
+    ):  # block_end steps from brace to brace; it gives what a scan of every character gives, a start past the end and an open block included
         def scan(src, start):
             depth = 0
             for i in range(start, len(src)):
-                depth += {'{': 1, '}': -1}.get(src[i], 0)
-                if depth == 0: return i
+                depth += {"{": 1, "}": -1}.get(src[i], 0)
+                if depth == 0:
+                    return i
             return None
+
         def found(src, start):
-            try: return scope['block_end'](src, start)
-            except ValueError: return None
-        for src in ('{a{b}c}d', '{{}', 'a{}', '}{}', '', '{'):
-            for start in range(len(src) + 2): self.assertEqual(found(src, start), scan(src, start), (src, start))
-        src = HEAD + HELPER + SEQ_KERNEL   # every brace of a shader, and some other characters
-        for start in [i for i, ch in enumerate(src) if ch in '{}'] + list(range(0, len(src), 97)):
+            try:
+                return scope["block_end"](src, start)
+            except ValueError:
+                return None
+
+        for src in ("{a{b}c}d", "{{}", "a{}", "}{}", "", "{"):
+            for start in range(len(src) + 2):
+                self.assertEqual(found(src, start), scan(src, start), (src, start))
+        src = (
+            HEAD + HELPER + SEQ_KERNEL
+        )  # every brace of a shader, and some other characters
+        for start in [i for i, ch in enumerate(src) if ch in "{}"] + list(
+            range(0, len(src), 97)
+        ):
             self.assertEqual(found(src, start), scan(src, start), start)
 
-    def test_function_openings_as_rfind_finds_them(self):   # hmma_msl finds a call's function among the openings found once (FUNC_OPEN, bisect): the last line holding only a brace that ends before it
-        for src in (HEAD + HELPER + SEQ_KERNEL, '\n{\n{\nx\n{\n', 'x\n{', '\n{\n'):
-            opens = [o.start() for o in scope['FUNC_OPEN'].finditer(src)]
+    def test_function_openings_as_rfind_finds_them(
+        self,
+    ):  # hmma_msl finds a call's function among the openings found once (FUNC_OPEN, bisect): the last line holding only a brace that ends before it
+        for src in (HEAD + HELPER + SEQ_KERNEL, "\n{\n{\nx\n{\n", "x\n{", "\n{\n"):
+            opens = [o.start() for o in scope["FUNC_OPEN"].finditer(src)]
             for at in range(len(src) + 1):
                 k = bisect.bisect_right(opens, at - 3) - 1
-                self.assertEqual(opens[k] if k >= 0 else -1, src.rfind('\n{\n', 0, at), (src[:40], at))
+                self.assertEqual(
+                    opens[k] if k >= 0 else -1,
+                    src.rfind("\n{\n", 0, at),
+                    (src[:40], at),
+                )
 
 
-@unittest.skipUnless(shutil.which('xcrun') and shutil.which('clang'), 'needs Xcode')
+@unittest.skipUnless(shutil.which("xcrun") and shutil.which("clang"), "needs Xcode")
 class HmmaOnGpu(unittest.TestCase):
     def test_b_slots_change_no_bit(self):
         out = hmma_msl(HEAD + HELPER + SLOT_KERNEL)
-        plain = re.sub(r'(, scr, dm_acc, dm_am, dm_bm, )-?\d+\)', r'\1-1)', out)
+        plain = re.sub(r"(, scr, dm_acc, dm_am, dm_bm, )-?\d+\)", r"\1-1)", out)
         self.assertNotEqual(out, plain)
         with_slots, without = run_libs(self, [out, plain], SLOT_RUNNER)
         self.assertEqual(with_slots, without)
@@ -461,48 +609,116 @@ class HmmaOnGpu(unittest.TestCase):
         compile_and_run(self, hmma_msl(HEAD + HELPER + CLOBBER_KERNEL), SEQ_RUNNER)
 
 
-def inst(hi, lo): return struct.pack('<QQ', lo, hi)
-def waiting(i): return (i[0] | 0x3f << 52, i[1])   # waits on every scoreboard (control bits 116..121)
+def inst(hi, lo):
+    return struct.pack("<QQ", lo, hi)
 
 
-@unittest.skipUnless(os.environ.get('DMSH_TEST_XLATE'), 'set DMSH_TEST_XLATE to the offline translator')
+def waiting(i):
+    return (
+        i[0] | 0x3F << 52,
+        i[1],
+    )  # waits on every scoreboard (control bits 116..121)
+
+
+@unittest.skipUnless(
+    os.environ.get("DMSH_TEST_XLATE"), "set DMSH_TEST_XLATE to the offline translator"
+)
 class TranslatorFlags(unittest.TestCase):
     """R2 = thread x * 16 (local size 32: the lane), LDSM.16.M88.4 R36, [R2]: rows 16 bytes apart, matrix m at 128 m. HMMA R46 = R36..39 x R4 + 0, then HMMA R46 = R36..39 x R6 +
     R46, whose result is stored: the first gets C = 0, A from where the LDSM read it, D left in slot 0; the second A kept, C from slot 0, D to the registers.
     Encodings: Ocarina of Time's NDVE network (cs_movie.bin), with the registers changed"""
-    S2R = (0x000e260000002100, 0x0000000000097919)    # S2R R9, SR_TID.X
-    IMAD = (0x000fe200078e02ff, 0x0000001009027824)   # IMAD R2, R9, 16, RZ
-    LDSM = (0x000e220000000200, 0x000000000224783b)   # LDSM.16.M88.4 R36, [R2]
-    HMMA0 = (0x041ff000000008ff, 0x00000004242e723c)  # HMMA.16816.F16 R46, R36, R4, RZ
-    HMMA1 = (0x000fe2000000082e, 0x00000006242e723c)  # HMMA.16816.F16 R46, R36, R6, R46
-    STS = (0x000fe8000000c800, 0x0000082e09008388)    # STS.U32 [R9 * 16 + 8], R46
-    STS1 = (0x000fe8000000c800, 0x00000c2f09008388)   # STS.U32 [R9 * 16 + 12], R47: D's two words, as a network stores them
-    EXIT = (0x000fea0003800000, 0x000000000000794d)
+
+    S2R = (0x000E260000002100, 0x0000000000097919)  # S2R R9, SR_TID.X
+    IMAD = (0x000FE200078E02FF, 0x0000001009027824)  # IMAD R2, R9, 16, RZ
+    LDSM = (0x000E220000000200, 0x000000000224783B)  # LDSM.16.M88.4 R36, [R2]
+    HMMA0 = (0x041FF000000008FF, 0x00000004242E723C)  # HMMA.16816.F16 R46, R36, R4, RZ
+    HMMA1 = (0x000FE2000000082E, 0x00000006242E723C)  # HMMA.16816.F16 R46, R36, R6, R46
+    STS = (0x000FE8000000C800, 0x0000082E09008388)  # STS.U32 [R9 * 16 + 8], R46
+    STS1 = (
+        0x000FE8000000C800,
+        0x00000C2F09008388,
+    )  # STS.U32 [R9 * 16 + 12], R47: D's two words, as a network stores them
+    EXIT = (0x000FEA0003800000, 0x000000000000794D)
 
     def test_chain_reuse_and_direct_a(self):
-        code = b''.join(inst(*waiting(i)) for i in (self.S2R, self.IMAD, self.LDSM, self.HMMA0, self.HMMA1, self.STS, self.STS1)) + inst(*self.EXIT)
-        with tempfile.TemporaryDirectory(prefix='tensor_') as d:
-            work = Path(d); (work / 'k.bin').write_bytes(code)
-            job = [dict(key='k', stage='cs', arch='sm86', code=str(work / 'k.bin'), tex={}, img={}, attr={}, fout={}, local=[32, 1, 1], debug=True, nvn2_cs=[0, 0, 3, 0x40, 0], shared=0x1000)]
-            (work / 'jobs.json').write_text(json.dumps(job))
-            r = subprocess.run([os.environ['DMSH_TEST_XLATE'], str(work / 'jobs.json'), d], capture_output=True, text=True)
+        code = b"".join(
+            inst(*waiting(i))
+            for i in (
+                self.S2R,
+                self.IMAD,
+                self.LDSM,
+                self.HMMA0,
+                self.HMMA1,
+                self.STS,
+                self.STS1,
+            )
+        ) + inst(*self.EXIT)
+        with tempfile.TemporaryDirectory(prefix="tensor_") as d:
+            work = Path(d)
+            (work / "k.bin").write_bytes(code)
+            job = [
+                dict(
+                    key="k",
+                    stage="cs",
+                    arch="sm86",
+                    code=str(work / "k.bin"),
+                    tex={},
+                    img={},
+                    attr={},
+                    fout={},
+                    local=[32, 1, 1],
+                    debug=True,
+                    nvn2_cs=[0, 0, 3, 0x40, 0],
+                    shared=0x1000,
+                )
+            ]
+            (work / "jobs.json").write_text(json.dumps(job))
+            r = subprocess.run(
+                [os.environ["DMSH_TEST_XLATE"], str(work / "jobs.json"), d],
+                capture_output=True,
+                text=True,
+            )
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            sys.path.insert(0, str(TOOLS)); import dmsh_geometry
-            dmsh_geometry.flatten_sets(work / 'k.spv')
-            r = subprocess.run([str(TOOLS / 'spirv_cross_bin/spirv-cross'), '--msl', '--msl-version', '20300', str(work / 'k.spv')], capture_output=True, text=True)
+            sys.path.insert(0, str(TOOLS))
+            import dmsh_geometry
+
+            dmsh_geometry.flatten_sets(work / "k.spv")
+            r = subprocess.run(
+                [
+                    str(TOOLS / "spirv_cross_bin/spirv-cross"),
+                    "--msl",
+                    "--msl-version",
+                    "20300",
+                    str(work / "k.spv"),
+                ],
+                capture_output=True,
+                text=True,
+            )
             self.assertEqual(r.returncode, 0, r.stderr)
-        msl = r.stdout[r.stdout.index('kernel void main0'):]
-        consts = dict(re.findall(r'int (_\d+) = (-?\d+);', msl))
-        calls = [[a.strip() for a in c.split(',')] for c in re.findall(r'dmsh_hmma16816_f16\(([^()]*)\)', msl)]
+        msl = r.stdout[r.stdout.index("kernel void main0") :]
+        consts = dict(re.findall(r"int (_\d+) = (-?\d+);", msl))
+        calls = [
+            [a.strip() for a in c.split(",")]
+            for c in re.findall(r"dmsh_hmma16816_f16\(([^()]*)\)", msl)
+        ]
         self.assertEqual(len(calls), 2)
         value = lambda a: int(consts.get(a, a))
-        self.assertEqual([value(a) for a in calls[0][10:17] if a != calls[0][11]], [8 | 4 | 16, 0, 128, 256, 384, 16])   # C = 0, D to slot 0, A direct; offsets, stride
-        self.assertEqual(value(calls[1][10]), 1 | 2 | 16)                                                               # A kept, C from slot 0
-        copies = dict(re.findall(r'int (_\d+) = (_\d+);', msl))   # spirv-cross passes each argument through a copy of its own
+        self.assertEqual(
+            [value(a) for a in calls[0][10:17] if a != calls[0][11]],
+            [8 | 4 | 16, 0, 128, 256, 384, 16],
+        )  # C = 0, D to slot 0, A direct; offsets, stride
+        self.assertEqual(value(calls[1][10]), 1 | 2 | 16)  # A kept, C from slot 0
+        copies = dict(
+            re.findall(r"int (_\d+) = (_\d+);", msl)
+        )  # spirv-cross passes each argument through a copy of its own
         root = lambda a: root(copies[a]) if a in copies else a
-        self.assertEqual(root(calls[0][11]), root(calls[1][11]))                                                        # the LDSM's row address
-        self.assertRegex(msl, r'int %s = as_type<int>\(\w+\) \* 16;' % root(calls[0][11]))                              # R2
+        self.assertEqual(
+            root(calls[0][11]), root(calls[1][11])
+        )  # the LDSM's row address
+        self.assertRegex(
+            msl, r"int %s = as_type<int>\(\w+\) \* 16;" % root(calls[0][11])
+        )  # R2
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

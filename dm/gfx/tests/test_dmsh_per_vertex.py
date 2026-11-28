@@ -2,16 +2,17 @@
 """dmsh_rewrite.py per_vertex: the flat inputs the translator declares for Ampere's LDTRAM (dm_pv<L>_<v> at user(locn<64 + 3L + v>)) become one vertex_value<float4> at user(locn<L>),
 each read that vertex's get(); a shader without them is unchanged, and one that also interpolates attribute L is refused.
 With DMSH_TEST_METAL=1 the result also compiles with the macOS Metal compiler."""
-from pathlib import Path
+
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / 'dm/gfx/tools'))
+sys.path.insert(0, str(ROOT / "dm/gfx/tools"))
 import dmsh_chain  # noqa: E402
 import dmsh_rewrite  # noqa: E402
 
@@ -58,41 +59,53 @@ fragment main0_out main0(main0_in in [[stage_in]])
 class PerVertex(unittest.TestCase):
     def test_the_three_inputs_become_one_vertex_value(self):
         out = dmsh_rewrite.per_vertex(SRC)
-        self.assertNotIn('dm_pv2_', out)
-        self.assertEqual(out.count('vertex_value<float4> dm_pv2 [[user(locn2)]];'), 1)
-        for v, name in enumerate(('first', 'second', 'third')):
-            self.assertIn(f'in.dm_pv2.get(vertex_index::{name})', out)
-        self.assertIn('float4 m_72 [[user(locn0)]];', out)   # the attribute it interpolates stays
+        self.assertNotIn("dm_pv2_", out)
+        self.assertEqual(out.count("vertex_value<float4> dm_pv2 [[user(locn2)]];"), 1)
+        for v, name in enumerate(("first", "second", "third")):
+            self.assertIn(f"in.dm_pv2.get(vertex_index::{name})", out)
+        self.assertIn(
+            "float4 m_72 [[user(locn0)]];", out
+        )  # the attribute it interpolates stays
 
     def test_two_attributes_and_a_vertex_not_read(self):
-        src = SRC.replace('    float4 dm_pv2_2 [[user(locn72), flat]];\n', '    float4 dm_pv3_0 [[user(locn73), flat]];\n').replace('in.dm_pv2_2.x', 'in.dm_pv3_0.x')
+        src = SRC.replace(
+            "    float4 dm_pv2_2 [[user(locn72), flat]];\n",
+            "    float4 dm_pv3_0 [[user(locn73), flat]];\n",
+        ).replace("in.dm_pv2_2.x", "in.dm_pv3_0.x")
         out = dmsh_rewrite.per_vertex(src)
-        self.assertIn('vertex_value<float4> dm_pv2 [[user(locn2)]];', out)
-        self.assertIn('vertex_value<float4> dm_pv3 [[user(locn3)]];', out)
-        self.assertIn('in.dm_pv3.get(vertex_index::first).x', out)
-        self.assertNotIn('vertex_index::third', out)
+        self.assertIn("vertex_value<float4> dm_pv2 [[user(locn2)]];", out)
+        self.assertIn("vertex_value<float4> dm_pv3 [[user(locn3)]];", out)
+        self.assertIn("in.dm_pv3.get(vertex_index::first).x", out)
+        self.assertNotIn("vertex_index::third", out)
 
     def test_a_shader_without_them_is_unchanged(self):
-        src = SRC.replace('dm_pv2_', 'm_pv2_')
+        src = SRC.replace("dm_pv2_", "m_pv2_")
         self.assertEqual(dmsh_rewrite.per_vertex(src), src)
 
     def test_an_attribute_also_interpolated_is_refused(self):
         with self.assertRaises(ValueError):
-            dmsh_rewrite.per_vertex(SRC.replace('user(locn0)', 'user(locn2)'))
+            dmsh_rewrite.per_vertex(SRC.replace("user(locn0)", "user(locn2)"))
 
     def test_a_location_off_the_translators_is_refused(self):
         with self.assertRaises(ValueError):
-            dmsh_rewrite.per_vertex(SRC.replace('locn71', 'locn75'))
+            dmsh_rewrite.per_vertex(SRC.replace("locn71", "locn75"))
 
-
-    @unittest.skipUnless(os.environ.get('DMSH_TEST_METAL') and shutil.which('xcrun'), 'set DMSH_TEST_METAL=1 to compile with the Metal compilers')
+    @unittest.skipUnless(
+        os.environ.get("DMSH_TEST_METAL") and shutil.which("xcrun"),
+        "set DMSH_TEST_METAL=1 to compile with the Metal compilers",
+    )
     def test_the_result_compiles(self):
         with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / 'pv.metal'; p.write_text(dmsh_rewrite.per_vertex(SRC))
+            p = Path(d) / "pv.metal"
+            p.write_text(dmsh_rewrite.per_vertex(SRC))
             for metal in (dmsh_chain.MAC_METAL,):
-                r = subprocess.run([*metal, str(p), '-o', str(Path(d) / 'pv.air')], capture_output=True, text=True)
+                r = subprocess.run(
+                    [*metal, str(p), "-o", str(Path(d) / "pv.air")],
+                    capture_output=True,
+                    text=True,
+                )
                 self.assertEqual(r.returncode, 0, r.stderr)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

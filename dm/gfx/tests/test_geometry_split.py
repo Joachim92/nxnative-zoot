@@ -1,24 +1,28 @@
 """Run the production splitter with recursive draws reusing its caller's record."""
-from pathlib import Path
+
 import re
 import shutil
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
-NVN = Path(__file__).resolve().parents[1] / 'nvn'
+NVN = Path(__file__).resolve().parents[1] / "nvn"
 
 
 def split_source():
-    source = (NVN / 'nvn_geometry.inc').read_text()
-    start = source.index('static int geo_split(')
-    at = source.index('{', start); depth = 1; end = at + 1
+    source = (NVN / "nvn_geometry.inc").read_text()
+    start = source.index("static int geo_split(")
+    at = source.index("{", start)
+    depth = 1
+    end = at + 1
     while depth:
-        depth += (source[end] == '{') - (source[end] == '}'); end += 1
+        depth += (source[end] == "{") - (source[end] == "}")
+        end += 1
     return source[start:end]
 
 
-HARNESS = r'''
+HARNESS = r"""
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -81,26 +85,42 @@ int main(void) {
     }
     puts("geometry split: 160 recursive range/primitive-ID cases passed"); return 0;
 }
-'''
+"""
 
 
 class GeometrySplit(unittest.TestCase):
-    @unittest.skipUnless(shutil.which('clang'), 'requires a C compiler')
+    @unittest.skipUnless(shutil.which("clang"), "requires a C compiler")
     def test_child_job_reuse_preserves_draw_range_and_primitive_ids(self):
-        types = (NVN / 'nvn_obj.h').read_text()
+        types = (NVN / "nvn_obj.h").read_text()
         records = []
-        for name in ('p_draw', 'p_draw_idx'):
-            match = re.search(r'typedef struct \{[^{}]*\} ' + name + r';', types)
+        for name in ("p_draw", "p_draw_idx"):
+            match = re.search(r"typedef struct \{[^{}]*\} " + name + r";", types)
             assert match is not None, name
             records.append(match[0])
-        source = HARNESS.replace('static p_draw shared_draw;', '\n'.join(records) + '\nstatic p_draw shared_draw;').replace('__SPLITTER__', split_source())
+        source = HARNESS.replace(
+            "static p_draw shared_draw;",
+            "\n".join(records) + "\nstatic p_draw shared_draw;",
+        ).replace("__SPLITTER__", split_source())
         with tempfile.TemporaryDirectory() as td:
-            c, binary = Path(td) / 'split.c', Path(td) / 'split'
+            c, binary = Path(td) / "split.c", Path(td) / "split"
             c.write_text(source)
-            subprocess.run(['clang', '-std=c11', '-O1', '-Wall', '-Werror', str(c), '-o', str(binary)], check=True, capture_output=True)
+            subprocess.run(
+                [
+                    "clang",
+                    "-std=c11",
+                    "-O1",
+                    "-Wall",
+                    "-Werror",
+                    str(c),
+                    "-o",
+                    str(binary),
+                ],
+                check=True,
+                capture_output=True,
+            )
             result = subprocess.run([str(binary)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

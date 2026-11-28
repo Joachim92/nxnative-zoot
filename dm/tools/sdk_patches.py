@@ -1,16 +1,26 @@
 # The rewriter's patches of Nintendo SDK module builds (sdk), which several games can ship: dm/tools/patch_nso.py applies those of a module's NSO build ID, whatever the game.
 # A patch of a game's own module (main) goes in its profile's patches.py (dm/games/<id>/patches.py). CUTS as described in patch_nso.py ("Registered patches")
 CUTS = {
-  # Kingdom Battle 1.9.589692, SDK 4.4.0: the older VammManager reserves a
-  # full 1 GB node area (constructor +0x93dd8, occupied range +0x93e98).
-  # Snowdrop's compact 3 GB region follows its small metadata reservation;
-  # 1 GB placement alignment still cannot fit it in the iPhone guest block.
-  # Platform-limit cuts: 64 MB node area and 32 MB large-region alignment.
-  '9de92bad67c4150268943ab4843ace65': [
-    (0x93dfc, 'e9030232', '0980a052', 'VammManager node area limit: 1 GB to 64 MB'),
-    (0x93e8c, 'ea030232', '0a80a052', 'VammManager occupied node area: 1 GB to 64 MB'),
-    (0x93fe0, 'ea030232', '0a40a052', 'AllocateAddressRegion: align regions of 1 GB and more to 32 MB'),
-  ],
+    # Kingdom Battle 1.9.589692, SDK 4.4.0: the older VammManager reserves a
+    # full 1 GB node area (constructor +0x93dd8, occupied range +0x93e98).
+    # Snowdrop's compact 3 GB region follows its small metadata reservation;
+    # 1 GB placement alignment still cannot fit it in the iPhone guest block.
+    # Platform-limit cuts: 64 MB node area and 32 MB large-region alignment.
+    "9de92bad67c4150268943ab4843ace65": [
+        (0x93DFC, "e9030232", "0980a052", "VammManager node area limit: 1 GB to 64 MB"),
+        (
+            0x93E8C,
+            "ea030232",
+            "0a80a052",
+            "VammManager occupied node area: 1 GB to 64 MB",
+        ),
+        (
+            0x93FE0,
+            "ea030232",
+            "0a40a052",
+            "AllocateAddressRegion: align regions of 1 GB and more to 32 MB",
+        ),
+    ],
 }
 
 # SDK-wide function patches (dm/tools/nso_match.py): the two fixes above that hold for any game on an iPhone's small address space, for every game's sdk of a build with no CUTS
@@ -134,64 +144,259 @@ CUTS = {
 #   placement aligns to 2 MB itself, so the alignment rule finds nothing). Unity 6 takes all its memory itself through nn::os::AllocateAddressRegion and AllocateMemoryPages, and without
 #   the cut its regions start after the node area: the alias region's high-water mark was +1.00 GB at nninitStartup and +3.00 GB in the first room of play, with 1.51 GB mapped. The
 #   constructor is at sdk+0x145bec (the movs at +0x145bfc and +0x145c68)
-node_area, alignment = 'AddressRegionManager node area 1 GB → 62 MB', 'AllocateAddressRegion: regions of 4 MB and more aligned to 2 MB, as SDK 20'
-def mov(old, value):   # the original mov / orr of a constant, as the registered reasons name it (its destination register: the word's low 5 bits)
+node_area, alignment = (
+    "AddressRegionManager node area 1 GB → 62 MB",
+    "AllocateAddressRegion: regions of 4 MB and more aligned to 2 MB, as SDK 20",
+)
+
+
+def mov(
+    old, value
+):  # the original mov / orr of a constant, as the registered reasons name it (its destination register: the word's low 5 bits)
     rd = int(old[:2], 16) & 31
-    return f'orr w{rd},wzr,#{value:#x}' if int(old[6:8], 16) == 0x32 else f'mov w{rd},#{value:#x}'
-def node(size, fingerprints, limit, limit_old, limit_new, occupied, occupied_old, occupied_new):
-    return {'name': node_area, 'size': size, 'fingerprints': fingerprints, 'cuts': [
-        (limit, limit_old, limit_new, f'AddressRegionManager constructor: node area limit {mov(limit_old, 0x3fe00000)} → {mov(limit_new, 0x3e00000)}'),
-        (occupied, occupied_old, occupied_new,
-         f'AddressRegionManager constructor: length of the node area registered as an occupied region {mov(occupied_old, 0x3fe00000)} → {mov(occupied_new, 0x3e00000)}')]}
-def align(size, fingerprints, old_32m, old_1g, old_4m):   # the three large classes' constants, at the same offsets in every implementation
-    return {'name': alignment, 'size': size, 'fingerprints': fingerprints, 'cuts': [
-        (0x64, old_32m, '0b04a052', f'AllocateAddressRegion: alignment of regions from 32 MB to 1 GB {mov(old_32m, 0x2000000)} → mov w11,#0x200000 (2 MB, as SDK 20)'),
-        (0x6c, old_1g, '0a04a052', f'AllocateAddressRegion: alignment of regions of 1 GB and more {mov(old_1g, 0x40000000)} → mov w10,#0x200000 (2 MB, as SDK 20)'),
-        (0x70, old_4m, '0804a052', f'AllocateAddressRegion: alignment of regions from 4 MB to 32 MB {mov(old_4m, 0x400000)} → mov w8,#0x200000 (2 MB, as SDK 20)')]}
-MATCH_CUTS = {'sdk': [
-    # SDK 7.3.2 (DRAGON QUEST XI S), 8.2.1 (Super Smash Bros. Ultimate), 8.3.1 (Paper Mario: The Origami King)
-    node(276, ['5c81bb821d119d00ffcda6c3a4f1b827fc08c084fa53995e3a6262b5bf37cded'], 0x10, 'e9230b32', '097ca052', 0xb0, 'e9230b32', '097ca052'),
-    # SDK 10.4.1 (Advance Wars 1+2), 10.4.8 (Pikmin 4)
-    node(272, ['6fe2b1b95eced45e081611b786a8ff80b656bdcad6bd58082ee3264f5163ec44'], 0x10, 'e8230b32', '087ca052', 0xac, 'e9230b32', '097ca052'),
-    # SDK 11.4.3 (Pokémon Brilliant Diamond), 12.3.2 (OCTOPATH TRAVELER II), 12.3.9 (Xenoblade Chronicles 3), 13.3.5 (Mario + Rabbids Sparks of Hope), 14.3.0 (Batman: Arkham Knight)
-    node(272, ['3ab9bc1471da6658c861c809d8aa43b3be34fd78a65f7136cb346e442a52968b', '14660c33f9b064a429405d34d1ab0d1b8fd3867d5b335e2831afb59c2a399746'],
-         0x10, '08fca752', '087ca052', 0xac, '09fca752', '097ca052'),
-    # SDK 15.3.2 (Paper Mario: The Thousand-Year Door), 16.2.0 (Sea of Stars), 16.2.4 (Brain Memory Training Academy), 17.5.3 (Ace Attorney Investigations Collection),
-    # 18.3.2 (Absolum), 18.3.5 (Super Mario Galaxy)
-    node(240, ['cd7fb0efd387e5676d349376acf368b706116e089c30485f2d33970d9fb23145', 'd16909674e7f982f2fe1c765f7cd366341c2aaa9eb56a28c52a48d3c1057a126',
-               '3549234b3e27a013791bbd834b5ff7dd501a5826c4216c80961bd996eef556ea'], 0x10, '08fca752', '087ca052', 0xa4, '09fca752', '097ca052'),
-    # SDK 19.3.11 (Pokémon Legends: Z-A), 19.3.13 (Octopath Traveler 0), 20.5.19 (BALL x PIT), 20.5.22 (Tears of the Kingdom)
-    node(244, ['b02f0514e2cc25a65261ec23cefa9a1fe7b244b3db741f183deb334935541eee'], 0x10, '08fca752', '087ca052', 0x7c, '09fca752', '097ca052'),
-    # SDK 22.2.0 (EA SPORTS FC 27, Well Dweller): the SDK 19 / 20 constructor, instruction for instruction up to its cold path, which gives each failing result its own abort (32 bytes more)
-    node(276, ['8960fe237061c387226a3775daf750a646dd0ee12eccf3d1340248683a6a7d78'], 0x10, '08fca752', '087ca052', 0x7c, '09fca752', '097ca052'),
-    # SDK 22.2.0 built for the Switch 2 (Fire Emblem Fortune's Weave): the constructor at sdk+0x16ba30 with return address signing and its own frame. The host's StandardAllocator cap counts on the
-    # 62 MB (alias_room): with 1 GB the capped region did not fit the alias region
-    node(328, ['5f2f7a70fa5c25aeb7020f75dc785fd6ffe6c2f5c72d8fcb30e0ea9a0bb4bbc5'], 0x18, '08fca752', '087ca052', 0xa4, '09fca752', '097ca052'),
-    # SDK 19.3.3 (Mario Kart World), 20.5.15 (Yoshi and the Mysterious Book, Hyrule Warriors: Age of Imprisonment), 20.5.19 (Donkey Kong Bananza) built for the Switch 2: the constructor at sdk+0x14df00 on 20.5.15, with
-    # return address signing. Unreal's engine region takes what the alias region has room for, counting on the 62 MB (alias_room): with 1 GB nninitStartup's AllocateAddressRegion fails and it exits
-    node(300, ['224e86858a769644c9ebfe39c77e214c7ac5f853c156118dd3136eba25ed64bf'], 0x18, '08fca752', '087ca052', 0xa4, '09fca752', '097ca052'),
-    # SDK 21.4.1 (Sonic Frontiers Definitive Edition), 21.4.2 (Orbitals), 21.4.3 (Resident Evil 4), 21.4.4 (Splatoon Raiders) built for the Switch 2: the constructor at sdk+0x16db70
-    # in all four, with return address signing: the 20.5 build's instructions in another order, with 32 more bytes on its cold path (an abort code per failing result). Unreal's
-    # engine region counts on the 62 MB (alias_room), as Yoshi and the Mysterious Book's. Region placement aligns to 64 KB or 2 MB only (sdk+0x16dd14), as SDK 20
-    node(332, ['6d2c1d5b09b45ecc467fb4a5d7a4c7c88015ba19798969418def4eaf83e6774d'], 0x18, '08fca752', '087ca052', 0xa4, '09fca752', '097ca052'),
-    # SDK 7.3.2 (DRAGON QUEST XI S), 8.2.1 (Super Smash Bros. Ultimate), 8.3.1 (Paper Mario: The Origami King), 10.4.1 (Advance Wars 1+2), 10.4.8 (Pikmin 4)
-    align(352, ['006abd214d94c93386735550cee4fe7708bc1f0d1812663123cfa3b9611f1533', '42167e4d3c710e11937e45a9e420fdd0ed9a410386c17da4d1d896b847d3b0d6'], 'eb030732', 'ea030232', 'e8030a32'),
-    # SDK 11.4.0 (Pokémon Legends: Arceus, Kirby and the Forgotten Land): the next rule's size classes with 8 more bytes of body; the 4 GB StandardAllocator region of Arceus's nninitStartup
-    # (the host's cap) fits after the 62 MB node area only with it
-    align(360, ['b8c0853dcad6b42ca2d504945c9944dd913a991297499e700a97a85bcf5a77c2'], '0b40a052', '0a00a852', '0808a052'),
-    # SDK 12.3.2 (OCTOPATH TRAVELER II), 12.3.9 (Xenoblade Chronicles 3), 13.3.5 (Mario + Rabbids Sparks of Hope), 14.3.0 (Batman: Arkham Knight), 15.3.2 (Paper Mario: The Thousand-Year Door)
-    align(352, ['4bec18d9a1f8c73408e95b54d971b2ae87ccb5451b185e3378c05801ad03fa39', '57ad718ebd4e8ebf49a3199c62e1ba2002867df5d124cfee6b4d30aeffee0b8d'], '0b40a052', '0a00a852', '0808a052'),
-    # SDK 16.2.0 (Sea of Stars), 18.3.2 (Absolum), 18.3.5 (Super Mario Galaxy)
-    align(388, ['bb9debe722dc0807c947365b7acfb1aa84f82af125e981f31b1d02b44d8032c8', '58845d068f4e828c39e03f66fbe03487387404183b0bcc14068eb45b571d2c02'], '0b40a052', '0a00a852', '0808a052'),
-]}
+    return (
+        f"orr w{rd},wzr,#{value:#x}"
+        if int(old[6:8], 16) == 0x32
+        else f"mov w{rd},#{value:#x}"
+    )
+
+
+def node(
+    size,
+    fingerprints,
+    limit,
+    limit_old,
+    limit_new,
+    occupied,
+    occupied_old,
+    occupied_new,
+):
+    return {
+        "name": node_area,
+        "size": size,
+        "fingerprints": fingerprints,
+        "cuts": [
+            (
+                limit,
+                limit_old,
+                limit_new,
+                f"AddressRegionManager constructor: node area limit {mov(limit_old, 0x3FE00000)} → {mov(limit_new, 0x3E00000)}",
+            ),
+            (
+                occupied,
+                occupied_old,
+                occupied_new,
+                f"AddressRegionManager constructor: length of the node area registered as an occupied region {mov(occupied_old, 0x3FE00000)} → {mov(occupied_new, 0x3E00000)}",
+            ),
+        ],
+    }
+
+
+def align(
+    size, fingerprints, old_32m, old_1g, old_4m
+):  # the three large classes' constants, at the same offsets in every implementation
+    return {
+        "name": alignment,
+        "size": size,
+        "fingerprints": fingerprints,
+        "cuts": [
+            (
+                0x64,
+                old_32m,
+                "0b04a052",
+                f"AllocateAddressRegion: alignment of regions from 32 MB to 1 GB {mov(old_32m, 0x2000000)} → mov w11,#0x200000 (2 MB, as SDK 20)",
+            ),
+            (
+                0x6C,
+                old_1g,
+                "0a04a052",
+                f"AllocateAddressRegion: alignment of regions of 1 GB and more {mov(old_1g, 0x40000000)} → mov w10,#0x200000 (2 MB, as SDK 20)",
+            ),
+            (
+                0x70,
+                old_4m,
+                "0804a052",
+                f"AllocateAddressRegion: alignment of regions from 4 MB to 32 MB {mov(old_4m, 0x400000)} → mov w8,#0x200000 (2 MB, as SDK 20)",
+            ),
+        ],
+    }
+
+
+MATCH_CUTS = {
+    "sdk": [
+        # SDK 7.3.2 (DRAGON QUEST XI S), 8.2.1 (Super Smash Bros. Ultimate), 8.3.1 (Paper Mario: The Origami King)
+        node(
+            276,
+            ["5c81bb821d119d00ffcda6c3a4f1b827fc08c084fa53995e3a6262b5bf37cded"],
+            0x10,
+            "e9230b32",
+            "097ca052",
+            0xB0,
+            "e9230b32",
+            "097ca052",
+        ),
+        # SDK 10.4.1 (Advance Wars 1+2), 10.4.8 (Pikmin 4)
+        node(
+            272,
+            ["6fe2b1b95eced45e081611b786a8ff80b656bdcad6bd58082ee3264f5163ec44"],
+            0x10,
+            "e8230b32",
+            "087ca052",
+            0xAC,
+            "e9230b32",
+            "097ca052",
+        ),
+        # SDK 11.4.3 (Pokémon Brilliant Diamond), 12.3.2 (OCTOPATH TRAVELER II), 12.3.9 (Xenoblade Chronicles 3), 13.3.5 (Mario + Rabbids Sparks of Hope), 14.3.0 (Batman: Arkham Knight)
+        node(
+            272,
+            [
+                "3ab9bc1471da6658c861c809d8aa43b3be34fd78a65f7136cb346e442a52968b",
+                "14660c33f9b064a429405d34d1ab0d1b8fd3867d5b335e2831afb59c2a399746",
+            ],
+            0x10,
+            "08fca752",
+            "087ca052",
+            0xAC,
+            "09fca752",
+            "097ca052",
+        ),
+        # SDK 15.3.2 (Paper Mario: The Thousand-Year Door), 16.2.0 (Sea of Stars), 16.2.4 (Brain Memory Training Academy), 17.5.3 (Ace Attorney Investigations Collection),
+        # 18.3.2 (Absolum), 18.3.5 (Super Mario Galaxy)
+        node(
+            240,
+            [
+                "cd7fb0efd387e5676d349376acf368b706116e089c30485f2d33970d9fb23145",
+                "d16909674e7f982f2fe1c765f7cd366341c2aaa9eb56a28c52a48d3c1057a126",
+                "3549234b3e27a013791bbd834b5ff7dd501a5826c4216c80961bd996eef556ea",
+            ],
+            0x10,
+            "08fca752",
+            "087ca052",
+            0xA4,
+            "09fca752",
+            "097ca052",
+        ),
+        # SDK 19.3.11 (Pokémon Legends: Z-A), 19.3.13 (Octopath Traveler 0), 20.5.19 (BALL x PIT), 20.5.22 (Tears of the Kingdom)
+        node(
+            244,
+            ["b02f0514e2cc25a65261ec23cefa9a1fe7b244b3db741f183deb334935541eee"],
+            0x10,
+            "08fca752",
+            "087ca052",
+            0x7C,
+            "09fca752",
+            "097ca052",
+        ),
+        # SDK 22.2.0 (EA SPORTS FC 27, Well Dweller): the SDK 19 / 20 constructor, instruction for instruction up to its cold path, which gives each failing result its own abort (32 bytes more)
+        node(
+            276,
+            ["8960fe237061c387226a3775daf750a646dd0ee12eccf3d1340248683a6a7d78"],
+            0x10,
+            "08fca752",
+            "087ca052",
+            0x7C,
+            "09fca752",
+            "097ca052",
+        ),
+        # SDK 22.2.0 built for the Switch 2 (Fire Emblem Fortune's Weave): the constructor at sdk+0x16ba30 with return address signing and its own frame. The host's StandardAllocator cap counts on the
+        # 62 MB (alias_room): with 1 GB the capped region did not fit the alias region
+        node(
+            328,
+            ["5f2f7a70fa5c25aeb7020f75dc785fd6ffe6c2f5c72d8fcb30e0ea9a0bb4bbc5"],
+            0x18,
+            "08fca752",
+            "087ca052",
+            0xA4,
+            "09fca752",
+            "097ca052",
+        ),
+        # SDK 19.3.3 (Mario Kart World), 20.5.15 (Yoshi and the Mysterious Book, Hyrule Warriors: Age of Imprisonment), 20.5.19 (Donkey Kong Bananza) built for the Switch 2: the constructor at sdk+0x14df00 on 20.5.15, with
+        # return address signing. Unreal's engine region takes what the alias region has room for, counting on the 62 MB (alias_room): with 1 GB nninitStartup's AllocateAddressRegion fails and it exits
+        node(
+            300,
+            ["224e86858a769644c9ebfe39c77e214c7ac5f853c156118dd3136eba25ed64bf"],
+            0x18,
+            "08fca752",
+            "087ca052",
+            0xA4,
+            "09fca752",
+            "097ca052",
+        ),
+        # SDK 21.4.1 (Sonic Frontiers Definitive Edition), 21.4.2 (Orbitals), 21.4.3 (Resident Evil 4), 21.4.4 (Splatoon Raiders) built for the Switch 2: the constructor at sdk+0x16db70
+        # in all four, with return address signing: the 20.5 build's instructions in another order, with 32 more bytes on its cold path (an abort code per failing result). Unreal's
+        # engine region counts on the 62 MB (alias_room), as Yoshi and the Mysterious Book's. Region placement aligns to 64 KB or 2 MB only (sdk+0x16dd14), as SDK 20
+        node(
+            332,
+            ["6d2c1d5b09b45ecc467fb4a5d7a4c7c88015ba19798969418def4eaf83e6774d"],
+            0x18,
+            "08fca752",
+            "087ca052",
+            0xA4,
+            "09fca752",
+            "097ca052",
+        ),
+        # SDK 7.3.2 (DRAGON QUEST XI S), 8.2.1 (Super Smash Bros. Ultimate), 8.3.1 (Paper Mario: The Origami King), 10.4.1 (Advance Wars 1+2), 10.4.8 (Pikmin 4)
+        align(
+            352,
+            [
+                "006abd214d94c93386735550cee4fe7708bc1f0d1812663123cfa3b9611f1533",
+                "42167e4d3c710e11937e45a9e420fdd0ed9a410386c17da4d1d896b847d3b0d6",
+            ],
+            "eb030732",
+            "ea030232",
+            "e8030a32",
+        ),
+        # SDK 11.4.0 (Pokémon Legends: Arceus, Kirby and the Forgotten Land): the next rule's size classes with 8 more bytes of body; the 4 GB StandardAllocator region of Arceus's nninitStartup
+        # (the host's cap) fits after the 62 MB node area only with it
+        align(
+            360,
+            ["b8c0853dcad6b42ca2d504945c9944dd913a991297499e700a97a85bcf5a77c2"],
+            "0b40a052",
+            "0a00a852",
+            "0808a052",
+        ),
+        # SDK 12.3.2 (OCTOPATH TRAVELER II), 12.3.9 (Xenoblade Chronicles 3), 13.3.5 (Mario + Rabbids Sparks of Hope), 14.3.0 (Batman: Arkham Knight), 15.3.2 (Paper Mario: The Thousand-Year Door)
+        align(
+            352,
+            [
+                "4bec18d9a1f8c73408e95b54d971b2ae87ccb5451b185e3378c05801ad03fa39",
+                "57ad718ebd4e8ebf49a3199c62e1ba2002867df5d124cfee6b4d30aeffee0b8d",
+            ],
+            "0b40a052",
+            "0a00a852",
+            "0808a052",
+        ),
+        # SDK 16.2.0 (Sea of Stars), 18.3.2 (Absolum), 18.3.5 (Super Mario Galaxy)
+        align(
+            388,
+            [
+                "bb9debe722dc0807c947365b7acfb1aa84f82af125e981f31b1d02b44d8032c8",
+                "58845d068f4e828c39e03f66fbe03487387404183b0bcc14068eb45b571d2c02",
+            ],
+            "0b40a052",
+            "0a00a852",
+            "0808a052",
+        ),
+    ]
+}
 
 # How general each patch is and could be (dm/tools/docs_patches.py "Binding", listed in docs/agents/game-patches.md): what, its binding now, the loosest it could have (goal),
 # purpose, why; blocked or kept: why the gap stays open (cannot close yet, or left open on purpose); checked: what was checked on game files (else a judgement)
 BINDING = [
-    {'what': 'node area 1 GB → 62 MB and regions of 4 MB and more aligned to 2 MB, as SDK 20: the SDK-wide rules', 'now': 'sdk', 'goal': 'sdk', 'purpose': 'address space',
-     'checked': '20 registered builds rewritten byte-identical with the rules alone, 2026-10-29 and 2026-10-30; the 2 MB alignment on every sdk build on the drive, 2026-10-30',
-     'why': 'one rule per reviewed implementation; every sdk build without CUTS gets them'},
-    {'what': 'VammManager node area and alignment, SDK 4.4.0 (9de92bad)', 'now': 'build', 'goal': 'sdk', 'purpose': 'address space',
-     'why': 'an older implementation no rule covers (its large regions aligned to 32 MB, not the rules\' 2 MB); a rule once a second game ships it',
-     'blocked': 'one game ships it'},
+    {
+        "what": "node area 1 GB → 62 MB and regions of 4 MB and more aligned to 2 MB, as SDK 20: the SDK-wide rules",
+        "now": "sdk",
+        "goal": "sdk",
+        "purpose": "address space",
+        "checked": "20 registered builds rewritten byte-identical with the rules alone, 2026-10-29 and 2026-10-30; the 2 MB alignment on every sdk build on the drive, 2026-10-30",
+        "why": "one rule per reviewed implementation; every sdk build without CUTS gets them",
+    },
+    {
+        "what": "VammManager node area and alignment, SDK 4.4.0 (9de92bad)",
+        "now": "build",
+        "goal": "sdk",
+        "purpose": "address space",
+        "why": "an older implementation no rule covers (its large regions aligned to 32 MB, not the rules' 2 MB); a rule once a second game ships it",
+        "blocked": "one game ships it",
+    },
 ]

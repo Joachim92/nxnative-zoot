@@ -2,18 +2,21 @@
 """dmsh_rewrite.py float_add_msl: a float add to storage memory (RED.F32's compare-and-swap loop, InstEmitMemory EmitAtomicAddF32) as one native atomic_fetch_add on a device
 atomic_float. The loop as spirv-cross writes it is replaced and any other loop is left alone; and on this Mac's GPU 8,192 threads adding into the same four words, through the loop
 and through the rewrite, reach the exact sums. test_dmsh_ampere_alu.py FloatRed checks that the translator's own loop is the one rewritten (PR #1930)."""
-from pathlib import Path
+
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[1] / 'tools'
+TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
 import dmsh_chain
 import dmsh_rewrite
+
 float_add_msl = dmsh_rewrite.float_add_msl
+
 
 # The loop of 6e28359aa3558f61 (Ocarina of Time), on word w of buffer b, adding v
 def loop(b, w, v, n):
@@ -33,6 +36,7 @@ def loop(b, w, v, n):
     }} while (_{n});
 """
 
+
 KERNEL = """#include <metal_stdlib>
 using namespace metal;
 struct B { uint _m0[1]; };
@@ -45,25 +49,46 @@ kernel void k(device B& b [[buffer(0)]], uint id [[thread_position_in_grid]])
 
 class FloatAdd(unittest.TestCase):
     def test_loop_becomes_one_atomic_add(self):
-        src = loop('(*spvDescriptorSet0.cp_s4)', 0, '_2580', 10) + loop('(*spvDescriptorSet0.cp_s4)', 'int(_7)', '_2572', 20)
+        src = loop("(*spvDescriptorSet0.cp_s4)", 0, "_2580", 10) + loop(
+            "(*spvDescriptorSet0.cp_s4)", "int(_7)", "_2572", 20
+        )
         out = float_add_msl(src)
-        self.assertEqual(out, '    atomic_fetch_add_explicit((device atomic_float*)&(*spvDescriptorSet0.cp_s4)._m0[0], _2580, memory_order_relaxed);\n'
-                              '    atomic_fetch_add_explicit((device atomic_float*)&(*spvDescriptorSet0.cp_s4)._m0[int(_7)], _2572, memory_order_relaxed);\n')
+        self.assertEqual(
+            out,
+            "    atomic_fetch_add_explicit((device atomic_float*)&(*spvDescriptorSet0.cp_s4)._m0[0], _2580, memory_order_relaxed);\n"
+            "    atomic_fetch_add_explicit((device atomic_float*)&(*spvDescriptorSet0.cp_s4)._m0[int(_7)], _2572, memory_order_relaxed);\n",
+        )
 
-    def test_exact_add_too(self):   # the translator's exact form (XLATE_REDUCED=0): spvFAdd(old, v)
-        src = loop('b', 0, 'v', 10).replace('_11 + v;', 'spvFAdd(_11, v);')
-        self.assertEqual(float_add_msl(src), '    atomic_fetch_add_explicit((device atomic_float*)&b._m0[0], v, memory_order_relaxed);\n')
+    def test_exact_add_too(
+        self,
+    ):  # the translator's exact form (XLATE_REDUCED=0): spvFAdd(old, v)
+        src = loop("b", 0, "v", 10).replace("_11 + v;", "spvFAdd(_11, v);")
+        self.assertEqual(
+            float_add_msl(src),
+            "    atomic_fetch_add_explicit((device atomic_float*)&b._m0[0], v, memory_order_relaxed);\n",
+        )
 
     def test_other_words_and_shapes_left_alone(self):
-        other = loop('b', 0, 'v', 10).replace('&b._m0[0], &', '&b._m0[1], &')   # the swap on another word than the read
+        other = loop("b", 0, "v", 10).replace(
+            "&b._m0[0], &", "&b._m0[1], &"
+        )  # the swap on another word than the read
         self.assertEqual(float_add_msl(other), other)
-        used = loop('b', 0, 'v', 10) + '    out = _11;\n'   # a loop whose read is used after it is the same text: the rewrite drops only the do-block's own names
-        self.assertNotIn('_11 = as_type<float>', float_add_msl(used))
+        used = (
+            loop("b", 0, "v", 10) + "    out = _11;\n"
+        )  # a loop whose read is used after it is the same text: the rewrite drops only the do-block's own names
+        self.assertNotIn("_11 = as_type<float>", float_add_msl(used))
 
-    @unittest.skipUnless(shutil.which('xcrun') and sys.platform == 'darwin', 'needs Metal')
+    @unittest.skipUnless(
+        shutil.which("xcrun") and sys.platform == "darwin", "needs Metal"
+    )
     def test_sums_on_gpu(self):
-        body = loop('b', 0, 'v', 10) + loop('b', 1, 'w', 20) + loop('b', 2, 'v', 30) + loop('b', 3, 'w', 40)
-        runner = r'''#import <Metal/Metal.h>
+        body = (
+            loop("b", 0, "v", 10)
+            + loop("b", 1, "w", 20)
+            + loop("b", 2, "v", 30)
+            + loop("b", 3, "w", 40)
+        )
+        runner = r"""#import <Metal/Metal.h>
 #include <stdio.h>
 int main(int ac, char **av) { @autoreleasepool {
     id<MTLDevice> d = MTLCreateSystemDefaultDevice(); NSError *e = nil;
@@ -77,22 +102,61 @@ int main(int ac, char **av) { @autoreleasepool {
     }
     return 0;
 } }
-'''
+"""
         with tempfile.TemporaryDirectory() as w:
-            w = Path(w); libs = []
-            for name, src in (('loop', KERNEL % body), ('native', KERNEL % float_add_msl(body))):
-                (w / f'{name}.metal').write_text(src)
-                subprocess.run([*dmsh_chain.mac_metal(), str(w / f'{name}.metal'), '-o', str(w / f'{name}.air')], check=True, capture_output=True)   # the chain's flags: its deployment target is its language version
-                subprocess.run(['xcrun', '-sdk', 'macosx', 'metallib', str(w / f'{name}.air'), '-o', str(w / f'{name}.metallib')], check=True)
-                libs.append(str(w / f'{name}.metallib'))
-            self.assertIn('atomic_float', (w / 'native.metal').read_text())
-            (w / 'r.m').write_text(runner)
-            subprocess.run(['clang', '-fobjc-arc', '-framework', 'Metal', '-framework', 'Foundation', str(w / 'r.m'), '-o', str(w / 'r')], check=True, capture_output=True)
-            out = subprocess.run([str(w / 'r')] + libs, capture_output=True, text=True)
-            want = f'{sum((i & 7) * 0.25 for i in range(8192)):g} 8192 {sum((i & 7) * 0.25 for i in range(8192)):g} 8192'
-            self.assertEqual(out.stdout.split('\n')[:2], [want, want], out.stdout + out.stderr)
+            w = Path(w)
+            libs = []
+            for name, src in (
+                ("loop", KERNEL % body),
+                ("native", KERNEL % float_add_msl(body)),
+            ):
+                (w / f"{name}.metal").write_text(src)
+                subprocess.run(
+                    [
+                        *dmsh_chain.mac_metal(),
+                        str(w / f"{name}.metal"),
+                        "-o",
+                        str(w / f"{name}.air"),
+                    ],
+                    check=True,
+                    capture_output=True,
+                )  # the chain's flags: its deployment target is its language version
+                subprocess.run(
+                    [
+                        "xcrun",
+                        "-sdk",
+                        "macosx",
+                        "metallib",
+                        str(w / f"{name}.air"),
+                        "-o",
+                        str(w / f"{name}.metallib"),
+                    ],
+                    check=True,
+                )
+                libs.append(str(w / f"{name}.metallib"))
+            self.assertIn("atomic_float", (w / "native.metal").read_text())
+            (w / "r.m").write_text(runner)
+            subprocess.run(
+                [
+                    "clang",
+                    "-fobjc-arc",
+                    "-framework",
+                    "Metal",
+                    "-framework",
+                    "Foundation",
+                    str(w / "r.m"),
+                    "-o",
+                    str(w / "r"),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            out = subprocess.run([str(w / "r")] + libs, capture_output=True, text=True)
+            want = f"{sum((i & 7) * 0.25 for i in range(8192)):g} 8192 {sum((i & 7) * 0.25 for i in range(8192)):g} 8192"
+            self.assertEqual(
+                out.stdout.split("\n")[:2], [want, want], out.stdout + out.stderr
+            )
 
 
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

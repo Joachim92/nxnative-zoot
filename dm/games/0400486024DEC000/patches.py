@@ -2,6 +2,7 @@
 # MATCH_FRAME_STEP as described there ("Registered patches"). Patches of Nintendo SDK module builds are in dm/tools/sdk_patches.py
 from nso_asm import ADRP, B
 
+
 # The game's frame ratio. Once a frame the function at main+0x6e6be0 (v131072) divides its base rate (60.0, or 30.0 while bit 0 of [x21+0x24f] is set) by the int frame rate at
 # [x21+0x2c8] (fdiv s8,s1,s0 at +0xe4) and hands the result to the time object (main+0x3b4e300: ratio at +0x10, 1 / ratio at +0x14, round(60 / ratio) at +0x1c), which the game
 # steps by; the frame's own time never enters it, so a frame that takes two vsyncs at rate 60 plays at half speed. The stub gives the ratio the host's step instead: step × base / 60
@@ -9,29 +10,47 @@ from nso_asm import ADRP, B
 # s0 and x16 / x17 are free there (s0 is written again on every path before it is read; the function uses neither x16 nor x17); s1 keeps the base rate.
 # Lichii (a GPL emulator; only the fact was taken) found the division (its notes: main+0x6E6CC4, 60 / [x21+0x2C8])
 def frame_step(ctx):
-    here, emit, fs_site, fs_put, FS_STATE_OFF, base = ctx.here, ctx.emit, ctx.site, ctx.put, ctx.state, ctx.base
-    site = base + 0xe4
-    fs_site(site, '2818201e')   # fdiv s8,s1,s0
-    start = here(); emit(ADRP(16, here(), FS_STATE_OFF))
-    for w in (0xb9400211,   # ldr w17,[x16]          target fps (0 = off)
-              0x340001b1,   # cbz w17,orig (+13)
-              0xb9402211,   # ldr w17,[x16,#0x20]    step in vsyncs
-              0x34000171,   # cbz w17,orig (+11)     not decided yet
-              0x1e230220,   # ucvtf s0,w17
-              0xf9401a10,   # ldr x16,[x16,#0x30]
-              0x8b110210):  # add x16,x16,x17
+    here, emit, fs_site, fs_put, FS_STATE_OFF, base = (
+        ctx.here,
+        ctx.emit,
+        ctx.site,
+        ctx.put,
+        ctx.state,
+        ctx.base,
+    )
+    site = base + 0xE4
+    fs_site(site, "2818201e")  # fdiv s8,s1,s0
+    start = here()
+    emit(ADRP(16, here(), FS_STATE_OFF))
+    for w in (
+        0xB9400211,  # ldr w17,[x16]          target fps (0 = off)
+        0x340001B1,  # cbz w17,orig (+13)
+        0xB9402211,  # ldr w17,[x16,#0x20]    step in vsyncs
+        0x34000171,  # cbz w17,orig (+11)     not decided yet
+        0x1E230220,  # ucvtf s0,w17
+        0xF9401A10,  # ldr x16,[x16,#0x30]
+        0x8B110210,
+    ):  # add x16,x16,x17
         emit(w)
     emit(ADRP(17, here(), FS_STATE_OFF))
-    for w in (0xf9001a30,   # str x16,[x17,#0x30]    vsyncs stepped
-              0x1e210808,   # fmul s8,s0,s1          step × base rate
-              0x52a84e10,   # mov w16,#0x42700000    60.0
-              0x1e270200,   # fmov s0,w16
-              0x1e201908):  # fdiv s8,s8,s0          / 60
+    for w in (
+        0xF9001A30,  # str x16,[x17,#0x30]    vsyncs stepped
+        0x1E210808,  # fmul s8,s0,s1          step × base rate
+        0x52A84E10,  # mov w16,#0x42700000    60.0
+        0x1E270200,  # fmov s0,w16
+        0x1E201908,
+    ):  # fdiv s8,s8,s0          / 60
         emit(w)
     emit(B(here(), site + 4))
-    emit(0x1e201828); emit(B(here(), site + 4))   # orig: fdiv s8,s1,s0; back
-    fs_put(site, [B(site, start)], 'frame ratio: the host\'s step × base rate / 60 instead of base rate / the game\'s frame rate (state page target fps; 0 = the game\'s ratio)')
+    emit(0x1E201828)
+    emit(B(here(), site + 4))  # orig: fdiv s8,s1,s0; back
+    fs_put(
+        site,
+        [B(site, start)],
+        "frame ratio: the host's step × base rate / 60 instead of base rate / the game's frame rate (state page target fps; 0 = the game's ratio)",
+    )
     dynamic_resolution(ctx)
+
 
 # The game's dynamic resolution (game__gfx__DynamicResolutionParam: LoadThreshold, ReduceCounterMax, IncreaseCounterMax and a list of levels, each a ResolutionReduceScale and a
 # Priority; on v131072 levels 0..9 at 0.75..0.333 of 2048x1152, 1536x864 to 683x384). Its update (main+0x805aa0) reads the frame's GPU load (about 0.2 ms a unit) into +0x8, subtracts
@@ -51,37 +70,137 @@ def frame_step(ctx):
 # with the pixel count settles at the highest level that fits and tries the one above once per 600 calls; a scene that gets lighter climbs again, a heavier one steps down.
 # The function is a leaf: x2..x11, x16, x17 and s0..s2 are free, w0 its only result (the original also stores its predicted cost at +0x18, which only it and the update's own
 # decision read). The update's fingerprint is required too: +0x8 and +0x174 are its fields
-drs_controller = (   # drs_stub.s, assembled with clang; x0 the controller, x16 the state page (the ADRP before it)
-    0xb9404211, 0x35000071, 0x2a1f03e0, 0xd65f03c0,                                                   # off (state +0x40 0): level 0
-    0xbd400800, 0xbd401001, 0xb9417402, 0xb941a003, 0x7100005f, 0x1a9fa042, 0x528001e9, 0x6b09005f,   # load, threshold, level (0..15), count
-    0x1a89d042, 0xb9420204, 0x11000484, 0xb9020204, 0xb9420605, 0xb9420a06, 0x6b0200bf, 0x1a8617e6,   # calls + 1; calls at this level
-    0xb9020602, 0xb9020a06, 0x35000046, 0xb9020e1f, 0x91084207, 0x91094208, 0x710020df, 0x5400040b,   # a new level: none over; under 8 calls: stay
-    0x1e212000, 0x540001ad, 0xb9420e0b, 0x1100056b, 0xb9020e0b, 0x7100217f, 0x5400032b,               # over: under 8 in a row, stay
-    0xbc2258e0, 0xb8225904, 0x51000469, 0x1100044a, 0x6b09015f, 0x1a89d140, 0xd65f03c0,               # 8 in a row: record it, down one (to the floor)
-    0xb9020e1f, 0xbc2258e0, 0xb8225904, 0x34000182, 0x51000449, 0xb869590a, 0x340000ea, 0x4b0a008a,   # fits: record it; at 0 stay; the level above's record
-    0x7109615f, 0x54000088, 0xbc6958e2, 0x1e212040, 0x540000aa, 0x2a0903e0, 0xd65f03c0,               # never, stale or fitting: up one
-    0x2a1f03e0, 0xd65f03c0, 0x2a0203e0, 0xd65f03c0)                                                   # 0; or stay
-def dynamic_resolution(ctx):
-    here, emit, fs_site, fs_put, FS_STATE_OFF = ctx.here, ctx.emit, ctx.site, ctx.put, ctx.state
-    site = ctx.others.get('dynamic resolution')
-    if site is None or ctx.others.get('dynamic resolution update') is None: return   # not both found in this build (a red line from the locator): the game's own dynamic resolution
-    fs_site(site, '017c40bd')   # ldr s1,[x0,#0x7c]
-    start = here(); emit(ADRP(16, here(), FS_STATE_OFF))
-    for w in drs_controller: emit(w)
-    fs_put(site, [B(site, start)], 'dynamic resolution level: 0 (full resolution), or with state +0x40 (DM_DYNAMIC_RESOLUTION) a climb on the load measured at each level')
-    ctx.capabilities.add('DYNAMIC_RESOLUTION')
+drs_controller = (  # drs_stub.s, assembled with clang; x0 the controller, x16 the state page (the ADRP before it)
+    0xB9404211,
+    0x35000071,
+    0x2A1F03E0,
+    0xD65F03C0,  # off (state +0x40 0): level 0
+    0xBD400800,
+    0xBD401001,
+    0xB9417402,
+    0xB941A003,
+    0x7100005F,
+    0x1A9FA042,
+    0x528001E9,
+    0x6B09005F,  # load, threshold, level (0..15), count
+    0x1A89D042,
+    0xB9420204,
+    0x11000484,
+    0xB9020204,
+    0xB9420605,
+    0xB9420A06,
+    0x6B0200BF,
+    0x1A8617E6,  # calls + 1; calls at this level
+    0xB9020602,
+    0xB9020A06,
+    0x35000046,
+    0xB9020E1F,
+    0x91084207,
+    0x91094208,
+    0x710020DF,
+    0x5400040B,  # a new level: none over; under 8 calls: stay
+    0x1E212000,
+    0x540001AD,
+    0xB9420E0B,
+    0x1100056B,
+    0xB9020E0B,
+    0x7100217F,
+    0x5400032B,  # over: under 8 in a row, stay
+    0xBC2258E0,
+    0xB8225904,
+    0x51000469,
+    0x1100044A,
+    0x6B09015F,
+    0x1A89D140,
+    0xD65F03C0,  # 8 in a row: record it, down one (to the floor)
+    0xB9020E1F,
+    0xBC2258E0,
+    0xB8225904,
+    0x34000182,
+    0x51000449,
+    0xB869590A,
+    0x340000EA,
+    0x4B0A008A,  # fits: record it; at 0 stay; the level above's record
+    0x7109615F,
+    0x54000088,
+    0xBC6958E2,
+    0x1E212040,
+    0x540000AA,
+    0x2A0903E0,
+    0xD65F03C0,  # never, stale or fitting: up one
+    0x2A1F03E0,
+    0xD65F03C0,
+    0x2A0203E0,
+    0xD65F03C0,
+)  # 0; or stay
 
-MATCH_FRAME_STEP = {'main': [
-    {'name': 'frame ratio from the host\'s step', 'size': 0x9b4, 'fingerprints': ['6ae2aff5344d14568e4dbaf93455e2d8278384bf892ed6c6eca87fef98fbcd1d'], 'stub': frame_step,   # v131072 main+0x6e6be0
-     'others': {'dynamic resolution': {'size': 0x294, 'fingerprints': ['7af6ceb0aedf8e0c17dc08ce17fcd6a7cba6d394a0d09e3b504c6d668dc418e7']},   # v131072 main+0x8065e0
-                'dynamic resolution update': {'size': 0xb24, 'fingerprints': ['5a423697838976baf286cffa5e2ceef0d4e037abbcd9d371e90e9e702d61b3d4']}}},   # main+0x805aa0
-]}
+
+def dynamic_resolution(ctx):
+    here, emit, fs_site, fs_put, FS_STATE_OFF = (
+        ctx.here,
+        ctx.emit,
+        ctx.site,
+        ctx.put,
+        ctx.state,
+    )
+    site = ctx.others.get("dynamic resolution")
+    if site is None or ctx.others.get("dynamic resolution update") is None:
+        return  # not both found in this build (a red line from the locator): the game's own dynamic resolution
+    fs_site(site, "017c40bd")  # ldr s1,[x0,#0x7c]
+    start = here()
+    emit(ADRP(16, here(), FS_STATE_OFF))
+    for w in drs_controller:
+        emit(w)
+    fs_put(
+        site,
+        [B(site, start)],
+        "dynamic resolution level: 0 (full resolution), or with state +0x40 (DM_DYNAMIC_RESOLUTION) a climb on the load measured at each level",
+    )
+    ctx.capabilities.add("DYNAMIC_RESOLUTION")
+
+
+MATCH_FRAME_STEP = {
+    "main": [
+        {
+            "name": "frame ratio from the host's step",
+            "size": 0x9B4,
+            "fingerprints": [
+                "6ae2aff5344d14568e4dbaf93455e2d8278384bf892ed6c6eca87fef98fbcd1d"
+            ],
+            "stub": frame_step,  # v131072 main+0x6e6be0
+            "others": {
+                "dynamic resolution": {
+                    "size": 0x294,
+                    "fingerprints": [
+                        "7af6ceb0aedf8e0c17dc08ce17fcd6a7cba6d394a0d09e3b504c6d668dc418e7"
+                    ],
+                },  # v131072 main+0x8065e0
+                "dynamic resolution update": {
+                    "size": 0xB24,
+                    "fingerprints": [
+                        "5a423697838976baf286cffa5e2ceef0d4e037abbcd9d371e90e9e702d61b3d4"
+                    ],
+                },
+            },
+        },  # main+0x805aa0
+    ]
+}
 
 BINDING = [
-    {'what': 'frame ratio from the host\'s step', 'now': 'game', 'goal': 'game', 'purpose': 'frame rate',
-     'why': "the game's own frame-ratio division, found by its function's fingerprint on any build that keeps the function",
-     'checked': 'v131072 main: one function with this fingerprint, the site and its free registers read by disassembly (2026-11-08)'},
-    {'what': 'dynamic resolution: full size, or a climb on the load measured at each level', 'now': 'game', 'goal': 'game', 'purpose': 'rendering',
-     'why': "the game's own dynamic-resolution level function and update, found by their functions' fingerprints on any build that keeps both; switchable (DM_DYNAMIC_RESOLUTION)",
-     'checked': 'v131072 main: one function with each fingerprint (the level function a leaf, x2..x11 / x16 / x17 / s0..s2 free), its callers, the update and the controller fields read by disassembly, the fields read in play (2026-11-08); the climb run natively against a model of the update and in play to full size (2026-11-09)'},
+    {
+        "what": "frame ratio from the host's step",
+        "now": "game",
+        "goal": "game",
+        "purpose": "frame rate",
+        "why": "the game's own frame-ratio division, found by its function's fingerprint on any build that keeps the function",
+        "checked": "v131072 main: one function with this fingerprint, the site and its free registers read by disassembly (2026-11-08)",
+    },
+    {
+        "what": "dynamic resolution: full size, or a climb on the load measured at each level",
+        "now": "game",
+        "goal": "game",
+        "purpose": "rendering",
+        "why": "the game's own dynamic-resolution level function and update, found by their functions' fingerprints on any build that keeps both; switchable (DM_DYNAMIC_RESOLUTION)",
+        "checked": "v131072 main: one function with each fingerprint (the level function a leaf, x2..x11 / x16 / x17 / s0..s2 free), its callers, the update and the controller fields read by disassembly, the fields read in play (2026-11-08); the climb run natively against a model of the update and in play to full size (2026-11-09)",
+    },
 ]
