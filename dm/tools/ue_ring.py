@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Unreal Engine 4's NVN dynamic buffers keep 4 copies instead of 3, found by the engine's own code, without a build ID: patch_nso.py makes the load of the copy count in the buffer's
 constructor a mov. This is a deliberate workaround for a race in the engine (GitHub issue #1040, docs/reference/rendering.md): each write lock of a BUF_Dynamic buffer moves to the next
 copy with no fence, and the render thread can run far enough ahead of the GPU to rewrite a copy that queued draws still read. One more copy widens that margin by one lock; it adds no fence.

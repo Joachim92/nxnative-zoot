@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Collect what the bug report form asks for into one zip file to attach to an issue, and never any game data.
 
     python3 scripts/bug_report.py <title ID | path to the .app | NSP folder> [--ios-log FILE] [--out FILE]

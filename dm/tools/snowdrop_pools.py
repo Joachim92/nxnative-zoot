@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Snowdrop's three-pool page allocator in main, found by the engine's own code, without a build ID: patch_nso.py gives its pools the sizes the profile decides on (snowdrop_pools).
 The constructor reserves 12 GB in one address region, three adjacent 4 GB ranges: large allocations, then 512 KB pages, then 64 KB pages. Only committed pages use memory, but an
 iPhone's address space cannot hold 12 GB, and the failed reservation is unchecked: the first 64 KB page writes to NULL + 0x20000ffff. Each range is sized from the constants in this

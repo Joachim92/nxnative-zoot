@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # A precompiled header for the shader libraries' Metal compiles (dmsh_build.py mac_compile, ios_metal.compile). Each compile is a new metal process, and most of its front end was instantiating
 # Metal's texture classes again: about 90 ms for each of the argument buffer's texture types and for its memory_coherence_device copy, 80% of a typical shader's front end (GitHub issue #1036).
 # The module cache holds those templates, not their instantiations; this header holds the instantiations, so a compile reads them instead of making them.

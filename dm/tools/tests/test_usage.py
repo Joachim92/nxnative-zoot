@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # dm/tools/usage.py and dm/tools/impact_map.tsv (scripts/regress.py usage / impact): the map's globs name files of the repository, its patterns name usage kinds, the
 # function scanner, the rule precedence and the manifests' format
 import fnmatch

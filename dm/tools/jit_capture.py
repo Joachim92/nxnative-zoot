@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Build the image a host that runs no code made at run time (iOS) serves nn::jit from, out of what the Mac host captured (hle_jit.c, DM_JIT_CAPTURE=<dir>).
 Usage: jit_capture.py [--profile <title ID>] <capture dir>... <out dir>        writes <out dir>/jit.img, jit.tsv and jit.out
        jit_capture.py [--profile <title ID>] --check <capture dir>...           only reports what the captures hold and whether they agree

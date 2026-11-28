@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Unsigned IPA or a device-ready Xcode project straight from a NUP container: identify the game (title ID → game profile dm/games/<id>/) → unpack (pack_nup) → rewrite the code modules (patch_nso.py)
 #   → (a game that compiles shaders at run time: capture them, by booting it in the Mac host for a few seconds; an Unreal game: decode its shaders with its own Oodle, the same way)
 #   → split out the shaders and check them against the profile's tables (shader_split.py) (a Vulkan game without SPIR-V files, Super Mario Galaxy, boots the same way to capture the SPIR-V shaders it generates;

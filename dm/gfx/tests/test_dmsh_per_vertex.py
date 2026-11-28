@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """dmsh_rewrite.py per_vertex: the flat inputs the translator declares for Ampere's LDTRAM (dm_pv<L>_<v> at user(locn<64 + 3L + v>)) become one vertex_value<float4> at user(locn<L>),
 each read that vertex's get(); a shader without them is unchanged, and one that also interpolates attribute L is refused.
 With DMSH_TEST_METAL=1 the result also compiles with the macOS Metal compiler."""

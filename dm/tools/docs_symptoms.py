@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Writes docs/agents/symptoms.md, the symptom index, from the subsystem references in docs/reference: one line per entry that has a "- **Symptom:**" bullet (the text of that
 # bullet, links reduced to their text) with a link to the entry's heading, grouped by reference file in the order docs/reference/README.md lists them. Run it after adding or
 # changing an entry; --check only reports whether the index is current (dm/tools/tests/test_docs.py runs it).

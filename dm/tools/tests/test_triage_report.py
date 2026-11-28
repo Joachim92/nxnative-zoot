@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """dm/tools/triage_report.py: the rules of the triage report, offline.
 triage_report_api.json is the GraphQL answer for a few real open PRs and issues of seedds/nxnative (bodies shortened). A temporary Git repository plays main and the
 PR heads, so no network and no token are needed."""

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Compare the SDK surface of two Switch games: dynamic symbols of NSO modules + this repo's HLE hook names.
 Usage: nso_syms.py <repo dm/host dir> <gameA ExeFS | -> <gameB ExeFS>   (A = the game the host already supports, B = the new one; - = no reference game, compare with the host hooks only)
 dm/games/profile_guess.py imports it (dynsyms, host_hooks) to guess a provisional profile."""

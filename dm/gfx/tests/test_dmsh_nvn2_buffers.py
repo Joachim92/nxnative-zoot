@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """NVN2 buffer addresses through the offline translator (dmsh_xlate, arch sm86), as PRAGMATA's compute shaders read them: a buffer entry the game pushed into push block 1
 (c0 layout +0xaa, after push block 0 and before the uniform entries, mapped to c[24] + 0x100), and a bindless constant buffer read (cx[UR][offset]) through a pushed handle. Needs DMSH_TEST_XLATE (the
 translator) like the other translator tests."""

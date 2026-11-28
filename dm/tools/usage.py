@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Usage manifests and change impact (scripts/regress.py usage / impact). One chain and one host serve every profile, so a contributor who changes them needs to know which games,
 # also ones they do not own, use what the change touches (GitHub issue #272). A game's usage manifest, dm/games/<id>/usage.tsv, holds only names and counts, no game content:
 #   shader <TAB> <feature> <TAB> shaders      features of the game's translated shaders (stages, binding kinds, image / buffer atomics and whether a result is used, transform feedback,

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """nro_collect.py: an NRR's hash table in both header layouts, and an NRO no file holds (a game that decodes it at run time, listed in missing.tsv for the NSP script's capture)."""
 
 import hashlib

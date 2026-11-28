@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Unity's ALLOC_BUCKET BucketAllocator, found in main by its name without a build ID: patch_nso.py cuts its block limit when its reservation is larger than an iPhone can spare.
 Unity's memory manager setup constructs the bucket allocator with its name in x1, the granularity in w2 (16), the bucket count in w3, the block size in w4 (4 MB) and the most
 blocks in w5, then calls the constructor (bl), which reserves (blocks + 1) x block size of address space at once. Unity 2019 passes 255 blocks, a 1 GB region (Subnautica 1.23.83358

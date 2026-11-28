@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Cheats that survive game updates: anchor the addresses of Atmosphère cheat codes to the game's own code, then compile
 # them into the plain Atmosphère file (<build ID>.txt) of any build of the game.
 #

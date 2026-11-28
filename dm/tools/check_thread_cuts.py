@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Replay the two registered threading cuts against the user's original NSOs.
 
 Usage: python3 dm/tools/check_thread_cuts.py <FFT main NSO> <Link's Awakening main NSO>

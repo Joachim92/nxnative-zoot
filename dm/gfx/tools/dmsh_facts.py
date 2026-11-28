@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Answer table for translation queries (dm/games/<id>/shader_facts.tsv in the game profile folder): one row per Switch shader key, recording the few facts the translator asks for but that cannot be read from the Switch machine code -
 # dimension type of textures / images, image format, component types of vertex attributes and fragment outputs, thread group size and shared memory bytes of compute shaders.
 # shader_split.py writes the table from what the game files show (merging the profile's shader_facts_manual.tsv over it); for keys not in the table, translation queries are answered with defaults

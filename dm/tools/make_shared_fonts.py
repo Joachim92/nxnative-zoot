@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Make the host's stand-ins for the six system shared fonts in one folder (hle_sdk16.c reads them from DM_FONT_DIR):
 types 0-4 (standard, Simplified Chinese, its extension, Traditional Chinese, Korean) as unhinted cuts of one source font, type 5 (Nintendo extension: button icons) from make_ext_font.py.
 A game sizes each nn::fontll font engine's work memory for Nintendo's font of that type, and what FSS_load_font needs grows with the font's hinting program and its outlines, not with its glyph count:

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Camelot's archive (Mario Tennis Fever; Mario Golf: Super Rush has an older layout of it, see "The 2021 layout" below): the whole game in one RomFS file, rom:/42, magic 'CRA.', its index built into the game's code.
 The file starts with its own table of chunks (u32 'CRA.', u16 0x200, u16 0x100, u32 0x2a0, u32 length, then 16-byte rows); nothing here needs it, as the game's NRO lists the files itself:
   · a file table in read-only data, found by the code that reads it (index_of): one i16 per file, then records at table + i16[i] + i × 18 + 2 × count, each:

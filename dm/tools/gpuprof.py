@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Summarise the host's GPU profile lines in a log (Mac run log or the iPhone's Documents/log.txt).
 
 DM_NVN_GPUPROF=<frame>[-<frame>] or every:<n> prints one "[gpuprof]" line per encoder of the profiled frames (render pass: size, colour attachments, depth, draws,

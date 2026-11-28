@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Remove the build folders Metal leaves in the user cache folder (`getconf DARWIN_USER_CACHE_DIR`, then com.apple.gpuarchiver/gpuarchiver-*, and the built apps'
 # org.nxnative.*/com.apple.gpuarchiver/gpuarchiver-*). The Metal 4 serializer makes them for the host's pipeline archive flushes and never removes them. A host from a build shares
 # the first folder with every other program and must not remove from it: Metal does not say which folder is its own, and a folder of another live compiler went with the former
@@ -24,7 +23,7 @@ HOSTS = {
 
 def cache_dirs():  # the shared folder, then each built app's (bundle ID org.nxnative.<title ID>, pack_app.py)
     r = subprocess.run(
-        ["getconf", "DARWIN_USER_CACHE_DIR"], capture_output=True, text=True
+        ["getconf", "DARWIN_USER_CACHE_DIR"], capture_output=True, text=True, check=True
     )
     if r.returncode or not r.stdout.strip():
         return []
@@ -43,7 +42,7 @@ def etime_s(s):  # ps's elapsed time, [[dd-]hh:]mm:ss
 
 def host_starts(now):
     """The start times of the running hosts; an error when ps cannot list the processes, so nothing is removed without knowing"""
-    r = subprocess.run(["ps", "-axo", "etime=,comm="], capture_output=True, text=True)
+    r = subprocess.run(["ps", "-axo", "etime=,comm="], capture_output=True, text=True, check=True)
     if r.returncode:
         raise OSError(f"ps failed: {r.stderr.strip()}")
     out = []

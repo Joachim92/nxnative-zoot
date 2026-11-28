@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """NSO -> ELF64 (AArch64, ET_DYN) so Ghidra's stock ELF loader can analyze a Switch module.
 Usage: nso2elf.py <module.nso> <out.elf>
 Keeps the NSO memory layout (vaddr = offset in the loaded image): text R-X, rodata R, data+bss RW,

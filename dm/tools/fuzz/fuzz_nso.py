@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Fuzz dm/tools/nso.py's load, the one loader of NSO and NRO modules that every tool reads a game's modules through (shader_split.nso_image, uepak.nso_image, patch_nso.py and
 the others call it).
 Seeds: an NSO0 with three small segments, text LZ4-compressed, ro and data stored (and the same with every segment compressed), and an NRO0 of three one-page segments.

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """The Il2CppDumper ScriptMethod an address lies in: the nearest preceding method, named only when the module's .eh_frame
 function that contains the address starts at or before it; an address in a function no method starts is shown as that function.
 Use an original NSO/NRO and script.json from that exact module/build. All addresses

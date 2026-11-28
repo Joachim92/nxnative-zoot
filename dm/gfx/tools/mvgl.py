@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+
 # Media.Vision's MVGL archives (Digimon Story Cyber Sleuth: Complete Edition, RomFS DSDB*.nx64.mvgl): every game file is in one of nine of them.
 # Layout, little-endian, no encryption on the Switch:
 #   +0x00 'MDB1', u16 tree entries, u16 name entries, u32 data entries, u32 data start, u32 archive size

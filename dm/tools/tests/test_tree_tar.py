@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # tree_tar.py: a folder becomes one tar and comes back the same, and every state a stopped build can leave is taken up by the next one.
 import fcntl
 import os

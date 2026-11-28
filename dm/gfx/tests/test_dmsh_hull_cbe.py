@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """A hull shader that writes its control points straight into the stage's circular buffer, through the offline translator (DirectCbeWrites in the translator; docs/reference/shaders.md,
 A hull shader's control points written into the stage's circular buffer). The hull below is assembled by hand in the form NVIDIA's compiler gives every such shader: the buffer's address
 from system registers 21 and 22, the count of per-patch words and the stride from ISBERD with O at 0x7e and 0x7f, output word k of lane L at

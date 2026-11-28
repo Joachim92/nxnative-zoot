@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # scripts/bench.py: the measured window of the host's per-frame rows (DM_NVN_TSV) and the percentiles taken from it, and the profiles' bench.tsv routes
 import argparse
 import contextlib
@@ -103,8 +102,7 @@ class Bench(unittest.TestCase):
             (root / "variant/pso").mkdir()
             (root / "variant/shmap.tsv").write_text("# synthetic\n")
             host = root / "variant/host"
-            host.write_text("""#!/usr/bin/env python3
-import json, os, pathlib, sys
+            host.write_text("""import json, os, pathlib, sys
 paths = [sys.argv[1]] + [os.environ[k] for k in ('DM_ROOT', 'DM_ROMFS', 'DM_SAVE', 'DM_TEMP', 'DM_MSL_DIR', 'DM_NVN_SHMAP', 'DM_NVN_TSV', 'DM_CTL', 'DM_PSO_BUNDLE')]
 assert all(pathlib.Path(p).is_absolute() for p in paths), paths
 assert pathlib.Path(sys.argv[1]).is_dir()

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # A game's NVN shader libraries as one file: b-<chain>.img beside the folder b-<chain>/ that dmsh_build.py writes. One file per shader variant is what made a build folder slow to copy or
 # delete (Skyward Sword HD: 12,064 files for 2,470 shaders; 28,669 shaders in Tears of the Kingdom), and each regress.py chain build held another set. Nothing is unpacked to use it: the host
 # (dm/gfx/nvn/msl_image.h) and the tools (romfs.py) read a shader in place through the index.

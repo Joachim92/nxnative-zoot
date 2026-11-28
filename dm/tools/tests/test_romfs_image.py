@@ -303,8 +303,7 @@ class Images(unittest.TestCase):
 # and, as the real one does, exit status 0 even when the command fails (the error goes to stderr); a put does not make missing parent folders, rm needs -r for a
 # folder that is not empty, and rm -r asks on stdin unless -f. AFC_PUT_SHORT cuts a put off halfway; DLC_PUSH_FAIL fails every put into Documents/aoc;
 # AFC_NO_DEVICE finds no device with that UDID (a devicectl identifier, a device name, or one on Wi-Fi only).
-FAKE_AFC = """#!/usr/bin/env python3
-import json, os, shutil, sys
+FAKE_AFC = """import json, os, shutil, sys
 from pathlib import Path
 args = sys.argv[1:]
 with open(os.environ['AFC_CALLS'], 'a') as f: f.write(' '.join(args) + '\\n')

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Census of the Maxwell texture instructions whose LOD clamp (.LC) or residency predicate the translator drops (Ryujinx.Graphics.Shader InstEmitTexture.cs: Tex() decodes Lc and DestPred and passes
 # neither on). A game that clamps the LOD of a streamed sparse texture in its shaders samples levels it has mapped but not yet filled once the clamp is gone: Densha de GO!! Hashiro Yamanote Line's
 # 512x512 ASTC 6x6 textures map their 64 KB mip tail (levels 1-9) at once, fill levels 3-9 first, and sampled from level 1 read all-zero blocks, ASTC's error colour (GitHub issue #2350).

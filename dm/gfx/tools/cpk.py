@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # CRI CPK archives (CRIWARE File System): Bayonetta 2 keeps all its data but sound and movies in six of them (data000.cpk …). A CPK starts with 'CPK ' and a 0x10-byte header, then an
 # @UTF table that names where its table of contents is (TocOffset) and where the file data starts (ContentOffset); the TOC ('TOC ', 0x10 bytes, @UTF) has one row per file:
 # DirName, FileName, FileSize (stored), ExtractSize, FileOffset (relative to the smaller of ContentOffset and TocOffset, TocOffset counted as at most 0x800: files). A file whose stored size is smaller than its size is

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Area labels for an issue, from its text (.github/workflows/issue-areas.yml applies them): the labels pr_areas.py gives pull requests, so that one filter finds both. An issue has no
 # changed paths. Its game is a title ID (or a name from the games table in its title); its area is a word in its title, and its platform a word in its title or the bug form's answer.
 # The rest of the body is not searched for areas: a report names scripts/build_ipa_from_nup.py because that is how it was packed, not because the bug is there.

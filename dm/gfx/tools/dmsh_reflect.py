@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Reflection of a translated shader's MSL (spirv-cross's output), for dmsh_build.py: its vertex attributes, the bindings the host lays out (reflect, with the c2 handle decoding and
 # the pool arrays it rewrites, pool_arrays), the driver segment words it reads (drv_reads) and those the replay does not fill (unfillable), and a pixel shader's raster facts
 # (raster_facts). Functions of the MSL text and the library ABI (dmsh_abi.py) only, with no build state, so tests import them. Part of the translation chain (dmsh_chain.FILES)

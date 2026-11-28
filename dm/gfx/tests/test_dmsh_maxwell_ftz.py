@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Maxwell float comparisons with .FTZ through the offline translator: a denormal operand compares as zero, as on NVIDIA, where Apple's GPUs keep denormals (test_dmsh_ampere_alu.py has
 Ampere's). The flag is FSETP's bit 47 (the decoder also calls it WriteCC; NAK's sm50.rs has .FTZ there), FSET's bit 55 and FCMP's bit 47. FCMP compares only its third source: the two it
 chooses between pass through. Needs DMSH_TEST_XLATE (the translator) like the other translator tests."""

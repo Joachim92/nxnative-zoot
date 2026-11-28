@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """The one loader of Switch code modules: an NSO (ExeFS) or an NRO (loaded at run time with nn::ro) → its memory image of text + ro + data, bss not included.
 Every tool that reads a module's code goes through load(). It accepts what Horizon accepts and checks it the same way, before anything the header claims is allocated; a damaged or
 truncated file raises Error (a ValueError):

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Find Monolith's integer frame interval through reviewed engine functions.
 
 The wait and duration getter read the same interval and context; the setter

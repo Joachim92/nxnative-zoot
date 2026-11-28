@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Fuzz dm/tools/romfs.py's Image, the reader of a DMROMFS1 RomFS image (romfs_image.py packs it; the tools read an extraction's RomFS.img through it).
 Seeds: small trees packed by romfs_image.pack from a scratch folder (nested folders, empty files and folders, names that sort byte-wise).
 Clean rejection: Image() raises ValueError (its header, entry, name, tree and sort checks). An image it accepts must hold to what those checks promise, which the harness asserts:

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Where an NSO's text segment holds code: function ranges from .eh_frame, and data blocks in the text that no function covers.
 patch_nso.py and insn_census.py import it. Usage on its own: nso_code.py <module.nso | decompressed image .bin> (lists the data blocks)
 

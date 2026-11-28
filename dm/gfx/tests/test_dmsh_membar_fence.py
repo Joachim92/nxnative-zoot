@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """dmsh_rewrite.py membar_fence: the device-scope threadgroup_barrier SPIRV-Cross prints for OpMemoryBarrier (MEMBAR) becomes a device-scope fence, a MEMBAR.SC + ERRBAR pair
 becomes one, and a real barrier (BAR.SYNC: threadgroup_barrier(mem_flags::mem_threadgroup)) stays. With DMSH_TEST_METAL=1 the result also compiles with the Metal compiler.
 Adapted from uncraftablexd's test in the PRAGMATA bring-up (PR #1407)."""

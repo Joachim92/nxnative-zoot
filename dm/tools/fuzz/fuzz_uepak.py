@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Fuzz dm/gfx/tools/uepak.py's readers of Unreal Engine files: Pak (the footer, a version 11 index with its encoded entries and directory index, a legacy version 4 index) and
 Pak.read of every file it lists, archive / lz4_shaders / decoded_archive (a version 2 shader code archive) and lslg (a decoded shader record).
 Seeds: a version 11 pak (a stored, a Zlib and an LZ4 file), a version 4 pak (a stored and a Zlib file), a shader code archive with a stored and an LZ4-compressed LSLG record,

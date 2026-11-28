@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Unity's frame-rate settings, found in main through the engine's internal-call table, without a build ID: patch_nso.py writes their places into main's fixups and the host writes
 the profile's fps_target there (hle_fpslock.c).
 IL2CPP registers the engine's internal calls from two parallel tables in main's data: one of name strings ("UnityEngine.Application::set_targetFrameRate"), and right after it one of

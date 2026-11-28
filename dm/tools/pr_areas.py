@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Area labels for a pull request, from the paths of the files it changes (.github/workflows/pr-areas.yml applies them): which part of nxnative it touches (host, nvn,
 # shader chain, …), each game whose profile it changes (game: <title ID>), and "new game" for a profile main does not have yet. The workflow runs this file from main,
 # never from the pull request, and gives it only the list of paths.

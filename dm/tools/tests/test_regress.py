@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # scripts/regress.py: the parts that need no game, GPU or git revision: the MSL interface reader (GitHub issue #283), the [RED] normalization, the routes, and the comparisons
 import fcntl
 import importlib.util

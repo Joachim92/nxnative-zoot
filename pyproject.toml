@@ -11,6 +11,9 @@ pythonVersion = "3.14"
 pythonPlatform = "Darwin"
 typeCheckingMode = "basic"
 
+[tool.ruff.lint]
+ignore = ["RUF059"]
+
 [dependency-groups]
 lint = [
     "ruff==0.17.6",

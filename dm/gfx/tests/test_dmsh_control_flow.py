@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Control flow through the offline translator (dmsh_xlate, arch sm86): forward jumps must not come out as loops, and a jump table must stop where the next one starts.
 A loop the program does not have costs Metal's compilers dearly: Splatoon Raiders' uber shaders, with neither fix, took hours in the front end and crashed the GPU compiler.
 Needs DMSH_TEST_XLATE (the translator) like the other translator tests."""

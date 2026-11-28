@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # The translation chain's tools against their lock file dm/gfx/tools/dmsh_chain.lock: the translator (its native executable, which holds Ryujinx's shader library, and the source digest it embeds), SPIRV-Cross and the Metal compilers (macOS).
 # The lock is part of the chain version (dmsh_chain.py); these checks are not: they decide no shader's output, so a fix to a check or its message neither changes V nor the shaders' cache keys
 # (dmsh_build.py CODE_FP). dmsh_build.py runs check_tools before it builds anything; own_compilers.py replaces it for a player's Mac.

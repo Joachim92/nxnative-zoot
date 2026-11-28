@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Fuzz dm/tools/nacp.py, the reader of an NSP's control.nacp (the app name, display version and languages).
 Seeds: a 0x4000-byte NACP with a name and publisher in two languages, a display version and a language flag, and one whose title area is compressed (u16 size + raw deflate).
 Clean rejection: none raises; name() and version() return '' and languages() returns [] for data they cannot read (their docstrings). Any exception is a finding, and so is a

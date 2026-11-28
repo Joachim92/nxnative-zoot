@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """NVN fetch table and static use surface for a main that reaches its function-pointer slots through the GOT
 (Mario Wonder v0 pattern; d2r-mobile dm/gfx/tools/nvn_slots.py handles direct adrp-to-slot code instead).
 Loader pattern per name:  adrp/add x1 = name ; blr x19 (GetProcAddress) ; adrp x8 + ldr x8,[x8,#g] = GOT entry ; str x0,[x8] = slot.

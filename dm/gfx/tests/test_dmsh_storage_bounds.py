@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Storage bounds through the offline translator (TranslationFlags.MetalStorageBounds, GitHub issue #2618): a storage buffer whose address the shader takes from a game uniform slot
 (SBUFU) or the push constants (SBUFQ) has no size, so each access compares its word index with the memory the host bound, from the length table in bank 27 (dmsh_abi.h DMSH_SBLEN_BANK):
 a load gives 0 outside it, a store or an atomic is skipped. NVN's own storage buffer table (c[0], with a size) is left as it was. The reflection gives the table its kind and each

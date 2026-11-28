@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # scripts/clean_metal_cache.py: which of Metal's build folders go, on a fake cache folder (no real Metal state is touched)
 import fcntl
 import importlib.util

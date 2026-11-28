@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Bytes of command memory and control memory the game's own NVN driver uses for each command-buffer call: runs the driver's code in an emulator.
 
 NVN's driver, NVN1 on Switch and NVN2 on Switch 2, is linked into each game's sdk module. Its entry points are named in a table of 32-bit offsets into a blob of names

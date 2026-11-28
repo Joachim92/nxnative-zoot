@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+
 # Generate the host-side signature check table nvn_protos.h from the PFNNVN*PROC prototypes in nvn.h.
 # Difference between Apple arm64 and Switch AAPCS64: for integer arguments narrower than 32 bits, Apple requires the caller to extend them and Switch does not ⇒
 #   NVNboolean parameters are always replaced with uint32_t in the host signature (the implementation only looks at the low 8 bits); any other <32-bit parameter is reported as a failure on sight.

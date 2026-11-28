@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Unreal Engine 4 / 5's FMallocBinned3 in any module, found by what the engine itself holds, without a build ID: patch_nso.py cuts the calls of its constructor and puts observation
 gate OBS_UE_MALLOC on each, and the host gives the object its own allocator's vtable there (dm/host/hle_uemalloc.c). The constructor reserves 37 GB of address space for its
 pools (74 of 512 MB), which an iPhone cannot give.
