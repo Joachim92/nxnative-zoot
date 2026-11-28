@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from dmsh_chain import SPIRV_CROSS, MAC_MIN_FLAG  # the in-repo spirv-cross build
+from dmsh_chain import MAC_MIN_FLAG, SPIRV_CROSS  # the in-repo spirv-cross build
 
 dm_dir, shtools, out = sys.argv[1:4]
 os.makedirs(out, exist_ok=True)

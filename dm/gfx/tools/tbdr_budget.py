@@ -92,7 +92,8 @@ ndraw = collections.defaultdict(int)
 fskeys = collections.defaultdict(set)
 fused = set()
 att_desc = collections.defaultdict(list)
-import os, json
+import json
+import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dmsh_chain

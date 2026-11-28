@@ -21,7 +21,8 @@ nodes = [
     )
 ]
 sys.path.insert(0, str(path.parent))
-import dmsh_ampere, dmsh_abi
+import dmsh_abi
+import dmsh_ampere
 
 scope = {
     "struct": struct,
