@@ -6,6 +6,8 @@ omit = ["*/tests/*"]
 patch = ["subprocess"]
 
 [tool.basedpyright]
+extraPaths = ["dm/tools", "dm/gfx/tools", "dm/games", "dm/mac", "dm/tools/fuzz"]
+pythonVersion = "3.14"
 pythonPlatform = "Darwin"
 typeCheckingMode = "basic"
 

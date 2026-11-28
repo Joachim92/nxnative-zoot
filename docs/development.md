@@ -232,25 +232,27 @@ Generated projects and Xcode build products stay in that folder; the host profil
 header is generated under `dm/host/gen/` as usual. CI uploads failure logs.
 GPU regression tests still run locally with `make -C dm/gfx/tests GAME=<id> run`.
 
-`.github/workflows/lint-python.yml` lints `scripts/` and the Python tools under
-`dm/` with ruff (rules for bugs, never reformatting) and type-checks them with
-pyright in basic mode (`pyproject.toml`). It is a ratchet: today's findings are
-in `dm/tools/lint_python_baseline.tsv`, so it fails only on a new finding, or on
-a fixed one still listed there. Astral's ty, a faster type checker, can replace
-pyright once it is stable. With the pinned tools in a new venv:
+[Python lint CI](../.github/workflows/lint-python.yml) runs BasedPyright in basic
+mode on `scripts/build_ipa_from_nup.py`. Ruff checks import order and formatting
+for changed `.py` and `.pyi` files in pull requests. On pushes to `main` and manual
+runs, Ruff checks only the NUP build script.
+
+From the repository root, create and activate a Python 3.14 virtual environment
+and install the pinned tools from the `lint` dependency group in
+[`pyproject.toml`](../pyproject.toml). The install command requires pip 25.1 or later.
 
 ```sh
-python3 -m venv /path/to/lint-venv && /path/to/lint-venv/bin/pip install -r .github/requirements/lint.txt
-/path/to/lint-venv/bin/python3 dm/tools/lint_python.py            # the check CI runs
-/path/to/lint-venv/bin/python3 dm/tools/lint_python.py --update   # after fixing findings: shrink the baseline
+python3.14 -m venv /path/to/lint-venv
+. /path/to/lint-venv/bin/activate
+python -m pip install --group lint
+python -m basedpyright scripts/build_ipa_from_nup.py
+python -m ruff check --select I scripts/build_ipa_from_nup.py
+python -m ruff format --check scripts/build_ipa_from_nup.py
 ```
 
-The baseline never gains entries: fix a new finding, or silence it on its line
-(`# noqa: <rule>`, `# pyright: ignore[<rule>]`) with a reason. Only a raised tool
-version in `.github/requirements/lint.txt` rewrites it (`--rebaseline`). On pull
-requests, only the checker whose pinned release version increased may gain
-baseline entries or counts. Comments, dependency updates and checker downgrades
-do not allow growth.
+To reproduce the PR checks, pass the changed Python paths to both Ruff commands.
+To apply fixes locally, add `--fix` to the import-order command and remove
+`--check` from the formatting command.
 
 `scripts/bug_report.py` (`-h`) collects the logs, versions and settings a bug report needs into one zip ([CONTRIBUTING.md](../CONTRIBUTING.md#reporting-a-problem)); it reads an allow-list of text files only.
 For a Mac app, it reads the name, title ID and game version from `Info.plist`, lists the chain folders in `Contents/Resources/msl`, and includes both the player's and the bundle's `env.txt`. Recorded `DMCommit` and `DMChain` values take precedence; `dm/mac/pack_app.py` and `dm/ios/tools/build_ipa.sh` write them (the packing checkout's short hash, `+dirty` with uncommitted changes to tracked files, and the chain of the libraries the app carries), and the host logs them at start (`build: commit …, shader chain …, profile …`). An app without a commit stamp (packed before these keys) reports its commit as unknown. The collector's checkout and chain are labeled separately. An NSP build lists available chain folders under `shader/cache` (Mac), `shader/ios` (iOS) and `shader`; old cached folders do not identify the chain that ran. The 4 MB file limit and 20 MB bundle limit include `report.md` and truncation markers; space for the report is reserved before logs are collected. Explicit `.keys` inputs are refused.
