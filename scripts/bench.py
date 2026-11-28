@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 # A repeatable benchmark of a game in the Mac host: the same save, the same scripted route (button presses and stick moves at fixed times from start), the same measuring window,
 # and frame-time percentiles from the host's per-frame timing rows (DM_NVN_TSV): frame time (start to start), the interval each frame stayed on screen, GPU time, frames per second.
 # Variants run the same route with other settings, in turn and repeated, so two hosts or two sets of switches compare under the same load; a screenshot after the measurement
@@ -25,6 +26,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import NoReturn
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "dm/tools"))
@@ -32,7 +34,7 @@ import romfs as rfs
 import run_saves  # cloud saves off in every run (run_one)
 
 
-def fail(msg):
+def fail(msg) -> NoReturn:
     print(f"error: {msg}", file=sys.stderr)
     sys.exit(1)
 
@@ -95,10 +97,15 @@ def frames(tsv, t0, t1):
 
 
 def summary(ft, shown, gpu, dropped, n, secs, budget):
-    d = {"frames": n, "fps": round(n / secs, 1) if secs else None, "dropped": dropped}
+    d: dict[str, int | float | None] = {
+        "frames": n,
+        "fps": round(n / secs, 1) if secs else None,
+        "dropped": dropped,
+    }
     for name, xs in (("frame", ft), ("shown", shown), ("gpu", gpu)):
         for p in (50, 95, 99):
-            d[f"{name}_p{p}"] = round(pct(xs, p), 2) if xs else None
+            value = pct(xs, p)
+            d[f"{name}_p{p}"] = round(value, 2) if value is not None else None
         d[f"{name}_max"] = round(max(xs), 2) if xs else None
     d["over_budget"] = sum(
         1 for x in ft if x > budget * 1.5
@@ -218,7 +225,7 @@ def run_one(a, gid, build, var, route, out, lock):
         if lock:
             lock.unlink(missing_ok=True)
     budget = 1000.0 / (a.fps or 60)
-    s = (
+    s: dict[str, int | float | None] = (
         summary(
             *frames(out / "frames.tsv", route["from"], route["from"] + route["secs"]),
             route["secs"],
@@ -258,7 +265,7 @@ def lock_holder(lock):
         pass
     return (
         0
-        if subprocess.run(["pgrep", "-x", "dmhost"], capture_output=True).returncode
+        if subprocess.run(["pgrep", "-x", "dmhost"], capture_output=True, check=True).returncode
         == 0
         else None
     )
@@ -290,19 +297,19 @@ def wait_lock(
 def table(results, keys):
     head = ["variant", "runs"] + keys
     rows = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+
+    def cell(k, runs):
+        values = [r[k] for r in runs if r.get(k) is not None]
+        if not values:
+            return "–"
+        return f"{statistics.median(values):g}" + (
+            f" ({min(values):g}–{max(values):g})" if len(values) > 1 else ""
+        )
+
     for label, rs in results.items():
         ok = [r for r in rs if r.get("frames")]
-
-        def cell(k):
-            values = [r[k] for r in ok if r.get(k) is not None]
-            if not values:
-                return "–"
-            return f"{statistics.median(values):g}" + (
-                f" ({min(values):g}–{max(values):g})" if len(values) > 1 else ""
-            )
-
         rows.append(
-            "| " + " | ".join([label, str(len(ok))] + [cell(k) for k in keys]) + " |"
+            "| " + " | ".join([label, str(len(ok))] + [cell(k, ok) for k in keys]) + " |"
         )
     return "\n".join(rows)
 
