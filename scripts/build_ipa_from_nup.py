@@ -5307,8 +5307,7 @@ def build_shaders(
             py, repo, sh / "cache", chain, logs
         )  # before the key: a stopped build is checked again on the next run
     if key:
-        for k in kmac:
-            k.write_text(f"{key}\n{note}\n")
+        kmac.write_text(f"{key}\n{note}\n")
     if not seen:  # last: a build that stopped before here keeps the old libraries and cache entries
         prune_stale_chains(sh, chain)
         prune_shader_cache(sh, chain)
